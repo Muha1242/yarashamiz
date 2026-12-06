@@ -259,8 +259,7 @@ body::after{ /* yumshoq vinyetka */
 .card:active{transform:translateY(-1px) rotateX(1deg) scale(.995)}
 .card h2{
   margin:0 0 12px;font:800 18px Nunito;letter-spacing:.2px;
-  background:linear-gradient(100deg,var(--gold),#ffd9b0 45%,var(--pink));
-  -webkit-background-clip:text;background-clip:text;color:transparent;
+  color:var(--gold);   /* emoji o'z rangida ko'rinishi uchun oddiy rang */
 }
 .card p{color:var(--muted);opacity:1}
 
@@ -273,8 +272,7 @@ body::after{ /* yumshoq vinyetka */
 }
 .stat b{
   font:800 26px Nunito;line-height:1.1;
-  background:linear-gradient(120deg,var(--gold),var(--pink));
-  -webkit-background-clip:text;background-clip:text;color:transparent;
+  color:var(--pink);   /* gradient matn emoji'larni rangsiz qilardi */
 }
 .stat small{display:block;margin-top:4px;font-size:10.5px;letter-spacing:.6px;
   text-transform:uppercase;opacity:.55}
@@ -482,12 +480,12 @@ body::after{ /* yumshoq vinyetka */
   border-color:rgba(255,77,255,.45);color:#eafcff;
   box-shadow:0 0 0 1px rgba(77,240,255,.12),0 18px 40px rgba(255,77,255,.18);
 }
-.card.theme-neon h2{background:linear-gradient(100deg,#4df0ff,#ff4dff);-webkit-background-clip:text;background-clip:text}
+.card.theme-neon h2{color:#4df0ff}
 .card.theme-paper{
   background:linear-gradient(150deg,#fbf5e8,#ecdec3);
   border-color:rgba(140,110,70,.35);color:#4a3520;
 }
-.card.theme-paper h2{background:none;-webkit-text-fill-color:#7a5a2e;color:#7a5a2e}
+.card.theme-paper h2{color:#7a5a2e}
 .card.theme-paper p{color:rgba(74,53,32,.78)}
 .card.theme-paper .letter-text{color:#4a3520}
 .pl-inner.theme-neon{
@@ -533,7 +531,7 @@ body::after{ /* yumshoq vinyetka */
   background:linear-gradient(150deg,#fff7fb,#f7dbe8);
   border-color:rgba(240,190,215,.7);color:#5a2440;
 }
-.card.theme-blossom h2{background:none;-webkit-text-fill-color:#a04a76;color:#a04a76}
+.card.theme-blossom h2{color:#a04a76}
 .card.theme-blossom .letter-text{color:#5a2440}
 .card.theme-velvet{
   background:linear-gradient(150deg,#5c1a2a,#2a0d16);
@@ -544,7 +542,7 @@ body::after{ /* yumshoq vinyetka */
   background:linear-gradient(150deg,#eaf6ff,#cfe8fb);
   border-color:rgba(180,215,245,.7);color:#20344a;
 }
-.card.theme-sky h2{background:none;-webkit-text-fill-color:#2f5f8a;color:#2f5f8a}
+.card.theme-sky h2{color:#2f5f8a}
 .card.theme-sky .letter-text{color:#20344a}
 
 /* yengil mavzular: matn qora-ish bo'lsin (o'qilish uchun) */
