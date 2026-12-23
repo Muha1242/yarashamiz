@@ -376,7 +376,7 @@ function viewWrite(v) {
 }
 
 function buildForm(v, f) {
-  const S = { offers: [], theme: 'classic', custom: [], anon: false };
+  const S = { offers: [], theme: 'classic', custom: [], anon: false, stamp: '', seal: 'red' };
 
   /* --- matn --- */
   const c1 = h('div', 'card');
@@ -444,19 +444,67 @@ function buildForm(v, f) {
   const c3 = h('div', 'card');
   c3.appendChild(h('h2', '', '🎨 Dizayn'));
   const tgrid = h('div', 'tgrid');
+  const syncTheme = () => tgrid.querySelectorAll('.tbtn').forEach(
+    (x) => x.classList.toggle('on', x.dataset.theme === S.theme));
   f.themes.forEach((t) => {
     const b = h('button', 'tbtn' + (t.id === S.theme ? ' on' : '') + (t.ok ? '' : ' lock'), t.name);
     b.onclick = () => {
       haptic();
       if (!t.ok) return alert('Bu dizayn Premium uchun 💎');
       S.theme = t.id;
-      tgrid.querySelectorAll('.tbtn').forEach((x) => x.classList.remove('on'));
-      b.classList.add('on');
+      syncTheme();
     };
     b.dataset.theme = t.id;
     tgrid.appendChild(b);
   });
   c3.appendChild(tgrid);
+
+  /* --- bezak: kayfiyat presets, pechat, muhr rangi --- */
+  const MOOD = {
+    sorry: ['marmar', '🙏'], love: ['love', '🌹'],
+    miss: ['sunset', '💌'], meet: ['mint', '⭐'],
+  };
+  const sgrid = h('div', 'tgrid');
+  const syncStamp = () => sgrid.querySelectorAll('.tbtn').forEach(
+    (x) => x.classList.toggle('on', x.dataset.stamp === S.stamp));
+  const ggrid = h('div', 'tgrid');
+  const syncSeal = () => ggrid.querySelectorAll('.tbtn').forEach(
+    (x) => x.classList.toggle('on', x.dataset.seal === S.seal));
+
+  c3.appendChild(h('p', 'hint', 'Tez kayfiyat:'));
+  const mrow = h('div', 'tgrid');
+  [['sorry', 'Uzr 🙏'], ['love', 'Sevgi 🌹'],
+   ['miss', "Sog'inch 💌"], ['meet', 'Uchrashuv ⭐']].forEach(([k, label]) => {
+    const b = h('button', 'tbtn', label);
+    b.onclick = () => {
+      haptic();
+      S.theme = MOOD[k][0]; S.stamp = MOOD[k][1];
+      syncTheme(); syncStamp();
+    };
+    mrow.appendChild(b);
+  });
+  c3.appendChild(mrow);
+
+  c3.appendChild(h('p', 'hint', 'Pechat (xat oxirida):'));
+  ['💌', '🌹', '💋', '🧸', '🙏', '⭐'].forEach((e) => {
+    const b = h('button', 'tbtn', e);
+    b.dataset.stamp = e;
+    b.onclick = () => { haptic(); S.stamp = S.stamp === e ? '' : e; syncStamp(); };
+    sgrid.appendChild(b);
+  });
+  c3.appendChild(sgrid);
+
+  c3.appendChild(h('p', 'hint', 'Muhr rangi:'));
+  [['red', 'Qizil'], ['gold', 'Oltin'], ['pink', 'Pushti'], ['blue', 'Moviy']]
+    .forEach(([id, name]) => {
+      const b = h('button', 'tbtn', name);
+      b.dataset.seal = id;
+      b.onclick = () => { haptic(); S.seal = id; syncSeal(); };
+      ggrid.appendChild(b);
+    });
+  c3.appendChild(ggrid);
+  syncSeal();
+
   v.appendChild(c3);
 
   /* --- premium: 🕶 yashirin xat + 🎬 video xat --- */
@@ -513,6 +561,7 @@ function buildForm(v, f) {
     mk.textContent = 'Yaratilmoqda…';
     const r = await api('newletter', {
       text, offers: S.offers, theme: S.theme, anon: S.anon,
+      stamp: S.stamp, seal: S.seal,
       media: mediaInput ? mediaInput.value.trim() : '',
       mediaTitle: mediaTitleInput ? mediaTitleInput.value.trim() : '',
     });
@@ -531,7 +580,7 @@ function buildForm(v, f) {
     out.style.flexDirection = 'column';
     out.style.gap = '10px';
     out.innerHTML = '';
-    const card = letterCard(r.id, text, S.offers.length ? S.offers : [], S.theme);
+    const card = letterCard(r.id, text, S.offers.length ? S.offers : [], S.theme, S.stamp);
     out.appendChild(card);
     const linkBox = h('div', 'card');
     linkBox.appendChild(h('h2', '', '🔗 Havola tayyor'));
@@ -553,7 +602,7 @@ function buildForm(v, f) {
   };
 }
 
-function letterCard(id, text, offers, theme) {
+function letterCard(id, text, offers, theme, stamp) {
   const c = h('div', 'card theme-' + (theme || 'classic'));
   c.appendChild(h('h2', '', '👁 Sizning xatingiz'));
   c.appendChild(h('p', 'letter-text', text));
@@ -562,6 +611,7 @@ function letterCard(id, text, offers, theme) {
     offers.forEach((o) => off.appendChild(h('span', '', '💝 ' + o)));
     c.appendChild(off);
   }
+  if (stamp) c.appendChild(h('div', 'stamp-badge', stamp));
   return c;
 }
 

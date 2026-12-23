@@ -280,6 +280,7 @@ def _letter(u, d):
         "fromName": (st.r.get(f"name:{L['sender']}") or ""),
         "anon": L.get("anon", 0),
         "media": L.get("media", ""), "mediaTitle": L.get("media_title", ""),
+        "stamp": L.get("stamp", ""), "seal": L.get("seal", ""),
         "changesLeft": max(0, st.THEME_LIMIT - int(L.get("thn") or 0)),
         "themes": [{"id": t, "name": n, "prem": t in core.PREMIUM_THEMES,
                     "ok": t not in core.PREMIUM_THEMES or st.is_prem(u)}
@@ -397,6 +398,14 @@ def _newletter(u, d):
         media = ""
     media_title = str(d.get("mediaTitle") or "").strip()[:60]
 
+    # --- bezak: emoji pechat va muhr rangi (faqat ruxsat etilganlar) ---
+    stamp = str(d.get("stamp") or "")
+    if stamp not in core.STAMPS:
+        stamp = ""
+    seal = str(d.get("seal") or "")
+    if seal not in core.SEALS:
+        seal = ""
+
     if not prem and st.count_today_letters(u, st.day_start_ts()) >= core.DAILY_LIMIT:
         return {"ok": False, "err": "limit", "limit": core.DAILY_LIMIT}
 
@@ -405,7 +414,7 @@ def _newletter(u, d):
     if left > 0:
         return {"ok": False, "err": "cooldown", "wait": max(1, left // 60)}
 
-    lid = st.add_letter(u, text, offers, theme, anon, media, media_title)
+    lid = st.add_letter(u, text, offers, theme, anon, media, media_title, stamp, seal)
     st.touch(u)
     st.claim_reward(u)              # claim + ball/premium birga (atomar)
     uname = bot_username()

@@ -156,6 +156,17 @@ body{font-family:Nunito,system-ui,-apple-system,sans-serif;color:var(--ink);
 .eq i:nth-child(2){height:11px;animation-delay:.15s}
 .eq i:nth-child(3){height:7px;animation-delay:.3s}
 @keyframes eqBounce{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
+
+/* xat imzosi va pechati */
+.letter-sign{margin-top:14px;font:600 14px Caveat,cursive;color:var(--muted);
+  letter-spacing:.02em}
+.stamp-badge{display:inline-flex;align-items:center;justify-content:center;
+  width:48px;height:48px;margin-top:14px;border-radius:50%;font-size:25px;
+  background:radial-gradient(circle at 35% 30%,#ff6b8a,#a1123a 72%);
+  box-shadow:0 8px 18px rgba(0,0,0,.35),inset 0 -4px 8px rgba(0,0,0,.25)}
+.stamp-badge.seal-gold{background:radial-gradient(circle at 35% 30%,#ffe08a,#b8860b 72%)}
+.stamp-badge.seal-pink{background:radial-gradient(circle at 35% 30%,#ffa8c8,#c2185b 72%)}
+.stamp-badge.seal-blue{background:radial-gradient(circle at 35% 30%,#8ec9ff,#1565c0 72%)}
 </style>
 </head>
 <body>
@@ -446,6 +457,8 @@ const params = {
   anon: 0,                                         // 🕶 yashirin xat (premium)
   offers: [],                                          // xatdagi takliflar
   ts: Number(Q.get('ts') || 0),                        // yozilgan vaqt (unix)
+  stamp: '',                                          // emoji pechat
+  seal: '',                                           // muhr rangi
 };
 
 /* Bot havolasi `?d=<base64url JSON {t,o,theme,n}>` bilan ham ishlaydi */
@@ -896,6 +909,27 @@ async function openSheet() {
   UI.sheetMeta.textContent = letterMetaText();
   UI.sheetBody.textContent = params.text ||
     "Bu xat sizga yozilgan. Uni o'qing va javob bering ❤️";
+  const old = document.getElementById('sheetExtra');
+  if (old) old.remove();
+  const extra = document.createElement('div');
+  extra.id = 'sheetExtra';
+  if (!params.anon) {
+    const sig = document.createElement('div');
+    sig.className = 'letter-sign';
+    const dt = params.ts ? new Date(params.ts * 1000) : new Date();
+    const dd = String(dt.getDate()).padStart(2, '0');
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    sig.textContent = '— ' + (params.name || 'Sevgi bilan') + ', '
+      + dd + '.' + mm + '.' + dt.getFullYear();
+    extra.appendChild(sig);
+  }
+  if (params.stamp) {
+    const b = document.createElement('div');
+    b.className = 'stamp-badge' + (params.seal ? ' seal-' + params.seal : '');
+    b.textContent = params.stamp;
+    extra.appendChild(b);
+  }
+  UI.sheetBody.after(extra);
   buildAnswers();
   UI.sheet.classList.add('on');
   if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
@@ -931,6 +965,8 @@ async function loadFromServer() {
       params.anon = j.anon ? 1 : 0;
       if (j.media) params.media = String(j.media).slice(0, 500);
       if (j.mediaTitle) params.mediaTitle = String(j.mediaTitle).slice(0, 60);
+      if (j.stamp) params.stamp = String(j.stamp).slice(0, 8);
+      if (j.seal) params.seal = String(j.seal).slice(0, 12);
       params.ts = Number(j.ts || params.ts) || 0;
       if (Array.isArray(j.offers)) params.offers = j.offers.map(String).slice(0, 9);
       if (!params.name) params.name = j.mine ? '' : (j.fromName || '');

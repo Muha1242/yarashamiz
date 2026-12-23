@@ -351,6 +351,16 @@ THEMES = [
 PREMIUM_THEMES = {"night", "gold", "ocean", "royal", "aurora", "blossom", "velvet",
                   "sky", "neon", "paper"}
 
+# Xatni bezash: emoji pechat, muhr rangi va tayyor "kayfiyat" presets
+STAMPS = ["💌", "🌹", "💋", "🧸", "🙏", "⭐"]
+SEALS = {"red": "Qizil", "gold": "Oltin", "pink": "Pushti", "blue": "Moviy"}
+MOODS = {
+    "sorry": ("Uzr 🙏", "marmar", "🙏"),
+    "love": ("Sevgi 🌹", "love", "🌹"),
+    "miss": ("Sog'inch 💌", "sunset", "💌"),
+    "meet": ("Uchrashuv ⭐", "mint", "⭐"),
+}
+
 AI_SIT = {"sorry": "Kechirim so'ramoqchiman", "miss": "Sog'indim", "love": "Sevgi izhori",
           "thank": "Minnatdorchilik", "date": "Uchrashuvga taklif"}
 AI_TPL = {

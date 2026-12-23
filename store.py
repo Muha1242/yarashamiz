@@ -122,18 +122,21 @@ def get_pts(pid):
 
 
 # -------------------------------- XATLAR --------------------------------
-def add_letter(sender, text, offers, theme, anon=False, media="", media_title=""):
+def add_letter(sender, text, offers, theme, anon=False, media="", media_title="",
+               stamp="", seal=""):
     """Xat yaratadi.
 
     anon=True — yashirin xat (yuboruvchi nomi ko'rinmaydi, premium).
     media/media_title — premium "video xat" havolasi.
+    stamp/seal — bezak: emoji pechat va muhr rangi (ixtiyoriy).
     """
     lid = r.incr("seq:letters")
     r.hset(f"letter:{lid}", mapping={
         "sender": sender, "text": text, "offers": json.dumps(offers),
         "theme": theme, "ts": int(time.time()), "receiver": "", "thn": 0,
         "anon": 1 if anon else 0,
-        "media": str(media or "")[:500], "media_title": str(media_title or "")[:60]})
+        "media": str(media or "")[:500], "media_title": str(media_title or "")[:60],
+        "stamp": str(stamp or "")[:8], "seal": str(seal or "")[:12]})
     r.sadd(f"mine:{sender}", lid)
     r.incr(f"cnt:letters:{today()}")
     try:                                 # cooldown uchun oxirgi xat vaqti
@@ -157,7 +160,8 @@ def letter(lid):
             "offers": offers, "theme": d.get("theme") or "classic",
             "ts": int(d.get("ts") or 0), "receiver": int(d.get("receiver") or 0),
             "thn": int(d.get("thn") or 0), "anon": int(d.get("anon") or 0),
-            "media": d.get("media") or "", "media_title": d.get("media_title") or ""}
+            "media": d.get("media") or "", "media_title": d.get("media_title") or "",
+            "stamp": d.get("stamp") or "", "seal": d.get("seal") or ""}
 
 
 def set_receiver(lid, u):

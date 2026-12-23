@@ -1,4 +1,4 @@
-"""Yarashamiz — offline smoke test.
+﻿"""Yarashamiz — offline smoke test.
 
 Tashqi xizmatsiz (fakeredis bilan) asosiy mantiqni tekshiradi:
 xatlar, kunlik limit, o'yin savollari, juftlik, ball va eslatmalar.
@@ -560,6 +560,29 @@ check("yorqin mavzular uchun to'q matn",
 check("CSS: reduced-motion qo'llab-quvvatlanadi",
       "prefers-reduced-motion" in css)
 
+# --- bezak: kayfiyat presets, emoji pechat, muhr rangi ---
+check("mood/pechat/muhr doimiylari",
+      bool(core.STAMPS) and "🙏" in core.STAMPS and bool(core.SEALS.get("gold"))
+      and set(core.MOODS) == {"sorry", "love", "miss", "meet"})
+_lid = st.add_letter(4811, "test xat", ["kinoga"], "love", stamp="🌹", seal="gold")
+_L = st.letter(_lid)
+check("pechat va muhr xatga saqlanadi",
+      _L["stamp"] == "🌹" and _L["seal"] == "gold")
+_old = st.add_letter(4812, "eski xat", ["kinoga"], "classic")
+check("eski xatlar buzilmaydi (pechat bo'sh)",
+      st.letter(_old)["stamp"] == "" and st.letter(_old)["seal"] == "")
+_Lv = api_app._letter(4811, {"l": _lid})
+check("api xat javobida pechat va muhr bor",
+      _Lv.get("stamp") == "🌹" and _Lv.get("seal") == "gold")
+_app_src = open(os.path.join(ROOT, "api/app.py"), encoding="utf-8").read()
+check("api: pechat/muhr faqat ruxsat etilganlar",
+      "stamp not in core.STAMPS" in _app_src
+      and "seal not in core.SEALS" in _app_src)
+check("JS: kayfiyat presetlari", "Tez kayfiyat" in js and "MOOD" in js)
+_lhtml = open(os.path.join(ROOT, "mini_app/letter.html"), encoding="utf-8").read()
+check("letter.html: pechat va imzo",
+      "stamp-badge" in _lhtml and "letter-sign" in _lhtml)
+
 # CSS qavslari muvozanati (sintaksis tekshiruvi)
 check("CSS qavslari muvozanatli",
       css.count("{") == css.count("}") and css.count("(") == css.count(")"))
@@ -965,8 +988,8 @@ check("JS: xat va kapsula sahnalari", js.count("showStage(") >= 3, js.count("sho
 check("CSS: sahna uslublari",
       ".lstage" in css and ".lpaper" in css and "paperIn" in css)
 check("CSS: portlash animatsiyasi", ".burst" in css and "burstFly" in css)
-check("cache-busting v18", "app.js?v=18" in idx_html
-      and "style.css?v=18" in idx_html)
+check("cache-busting v19", "app.js?v=19" in idx_html
+      and "style.css?v=19" in idx_html)
 
 # ------------------- 30. XAT SAHNASI 2.0 (ovoz/parallaks) ----------------
 check("JS: ochilish ovozi", "playOpenSound" in js and "AudioContext" in js)
@@ -976,7 +999,7 @@ check("JS: 'ochildi' muhr", "lstamp" in js and "OCHILDI" in js)
 check("CSS: zarralar va muhr",
       ".lparts" in css and ".lstamp" in css and "stampIn" in css)
 check("CSS: parallaks (translate)", "--px" in css and "--py" in css)
-check("cache-busting v18 (splash)", "app.js?v=18" in idx_html)
+check("cache-busting v19 (splash)", "app.js?v=19" in idx_html)
 check("bot: xat havolasida ism", '"n": st.r.get' in bot_src)
 check("api: kapsula fromName", "fromName" in open(os.path.join(ROOT, "api/app.py"),
                                                    encoding="utf-8").read())

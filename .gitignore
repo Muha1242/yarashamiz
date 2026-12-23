@@ -13,3 +13,7 @@ bot.db
 bot.db-journal
 .vercel
 deploy.log
+
+# Reels (yaratiladigan fayllar)
+content/reels/audio/
+content/reels/video/

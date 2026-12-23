@@ -688,3 +688,12 @@ body::after{ /* yumshoq vinyetka */
 
 /* ===== bizning hikoya slaydlari ===== */
 .story-img{width:100%;border-radius:var(--r-md);margin-top:10px;box-shadow:0 16px 34px rgba(0,0,0,.4)}
+
+/* xat pechati (muhr) */
+.stamp-badge{display:inline-flex;align-items:center;justify-content:center;
+  width:48px;height:48px;margin-top:14px;border-radius:50%;font-size:25px;
+  background:radial-gradient(circle at 35% 30%,#ff6b8a,#a1123a 72%);
+  box-shadow:0 8px 18px rgba(0,0,0,.35),inset 0 -4px 8px rgba(0,0,0,.25)}
+.stamp-badge.seal-gold{background:radial-gradient(circle at 35% 30%,#ffe08a,#b8860b 72%)}
+.stamp-badge.seal-pink{background:radial-gradient(circle at 35% 30%,#ffa8c8,#c2185b 72%)}
+.stamp-badge.seal-blue{background:radial-gradient(circle at 35% 30%,#8ec9ff,#1565c0 72%)}
