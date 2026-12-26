@@ -901,6 +901,15 @@ async def reply(m: Message):
         return await m.answer("✅ Javobingiz yuborildi.")
     if a == "stop":
         st.block(u, sender)
+        try:
+            await bot.send_message(
+                sender,
+                "💔 <b>Sherigingiz boshqa xat olmaslikni tanladi.</b>\n"
+                "Lekin sevgi — ikki tomonlama harakat. O'ylab ko'ring: "
+                "faqat siz harakat qilsangiz, yurak qachon yetib boradi? "
+                "Birga yurish uchun ikkalangiz ham bir qadam tashlashingiz kerak 🤍")
+        except Exception:  # noqa: BLE001
+            pass
         return await m.answer("Tushunarli. Bu yuboruvchidan boshqa xat kelmaydi.")
     if a == "heart":
         st.touch(u)
@@ -970,7 +979,11 @@ async def reply(m: Message):
             "⚠️ Shikoyat qabul qilindi. Admin tekshiradi; bu yuboruvchidan xat "
             "qabul qilmasangiz bo'ladi.")
     if a == "later":
-        await bot.send_message(sender, "Javob: hali tayyor emas, keyinroq ⏳")
+        await bot.send_message(
+            sender,
+            "⏳ <b>Sherigingiz hozircha o'ylab ko'rmoqchi.</b>\n"
+            "Yaxshi gap hech qachon kech emas — sabr bilan kuting. "
+            "Yarashish uchun ikki yurak ham bir-biriga qadam tashlashi kerak 💞")
         return await m.answer("Xabar yuborildi ⏳")
     await m.answer("Javobingiz yuborildi.")
 

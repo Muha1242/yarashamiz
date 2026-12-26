@@ -33,25 +33,28 @@ body{font-family:Nunito,system-ui,-apple-system,sans-serif;color:var(--ink);
   justify-content:center;pointer-events:none;z-index:2}
 /* ---- matn qatlami: FOR YOU, ism, hint ---- */
 .foryou{position:absolute;top:calc(50% - 34px);left:50%;transform:translate(-50%,-50%);
-  font:700 clamp(22px,6vw,32px)/1 Nunito;letter-spacing:.30em;color:#fff8ee;
+  font:700 clamp(22px,6vw,32px)/1 Nunito;letter-spacing:.30em;color:var(--ink);
   text-transform:uppercase;text-align:center;white-space:nowrap;opacity:0;
-  transition:opacity .5s ease;
-  text-shadow:0 0 14px rgba(255,190,120,.95),0 0 40px rgba(255,111,174,.55)}
+  transition:opacity .5s ease,color .35s ease;
+  text-shadow:var(--foryou-glow,0 0 14px rgba(255,190,120,.95),0 0 40px rgba(255,111,174,.55))}
 .foryou.on{opacity:1;animation:pulseText 1.9s ease-in-out infinite}
-.foryou small{display:block;margin-top:14px;font:600 9.5px Nunito;
-  letter-spacing:.36em;color:rgba(255,232,214,.75);text-shadow:none}
+.foryou small{display:block;margin-top:14px;font:600 10.5px Nunito;
+  letter-spacing:.30em;color:var(--muted);text-shadow:none}
 @keyframes pulseText{0%,100%{transform:translate(-50%,-50%) scale(1)}
   50%{transform:translate(-50%,-50%) scale(1.045)}}
 .name{position:absolute;bottom:calc(50% - 190px);left:0;right:0;text-align:center;
   font-family:'Caveat Brush',Caveat,cursive;font-size:clamp(34px,11vw,58px);
   padding:0 18px;line-height:1.1;
-  text-shadow:0 0 20px rgba(255,111,174,.85),0 0 60px rgba(160,107,255,.55)}
+  text-shadow:var(--name-glow,0 0 20px rgba(255,111,174,.85),0 0 60px rgba(160,107,255,.55));
+  transition:bottom .45s cubic-bezier(.2,.8,.2,1)}
+/* tugmalar chiqqanda ism ularning ustiga tushmasligi uchun yuqoriga suriladi */
+.name.tools{bottom:calc(env(safe-area-inset-bottom) + 232px)}
 .name span{display:inline-block;opacity:0;transform:translateY(10px) scale(.9);
   animation:letterIn .5s cubic-bezier(.2,.9,.2,1) forwards}
 @keyframes letterIn{to{opacity:1;transform:none}}
 .name.idle{animation:nameGlow 3.4s ease-in-out infinite}
 @keyframes nameGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.22)}}
-.hint{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 112px);left:0;
+.hint{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 148px);left:0;
   right:0;text-align:center;font:600 13px Nunito;color:var(--muted);
   letter-spacing:.04em;padding:0 24px;opacity:0;transition:opacity .6s ease}
 .hint.on{opacity:1}
@@ -78,16 +81,18 @@ body{font-family:Nunito,system-ui,-apple-system,sans-serif;color:var(--ink);
   overflow-y:auto;-webkit-overflow-scrolling:touch;
   padding:22px 20px calc(env(safe-area-inset-bottom) + 24px);
   border-radius:var(--r-lg) var(--r-lg) 0 0;
-  background:var(--bg);
-  background-image:linear-gradient(180deg,rgba(255,255,255,.07),transparent 45%);
+  background:var(--sheet-bg,var(--bg));
+  background-image:var(--sheet-pattern,linear-gradient(180deg,rgba(255,255,255,.07),transparent 45%));
   border-top:1px solid var(--line-2);box-shadow:0 -20px 60px rgba(0,0,0,.6);
+  color:var(--sheet-ink,var(--ink));
   transform:translateY(102%);transition:transform .45s cubic-bezier(.2,.9,.2,1)}
 .sheet.on{transform:none}
 .sheet h3{margin:0 0 14px;font-family:'Caveat Brush',cursive;font-size:26px;
-  color:var(--pink-soft)}
+  color:var(--sheet-accent,var(--pink-soft))}
 .sheet .meta{font:600 11px Nunito;letter-spacing:.08em;text-transform:uppercase;
-  color:var(--muted);margin-bottom:14px}
-.letter-text{font-family:Caveat,cursive;font-size:23px;line-height:1.55;
+  color:var(--sheet-muted,var(--muted));margin-bottom:14px}
+.letter-text{font-family:Caveat,cursive;font-size:25px;font-weight:700;line-height:1.55;
+  color:var(--sheet-ink,var(--ink));text-shadow:var(--sheet-text-shadow,none);
   white-space:pre-wrap;word-break:break-word;margin:0 0 18px}
 .li{padding:12px 14px;margin-bottom:8px;border-radius:var(--r-sm);
   background:var(--glass);border:1px solid var(--line);
@@ -107,7 +112,7 @@ body{font-family:Nunito,system-ui,-apple-system,sans-serif;color:var(--ink);
   color:#2a0016;border-color:transparent}
 .answers textarea{width:100%;min-height:96px;border-radius:var(--r-sm);
   border:1px solid var(--line-2);background:var(--glass);
-  color:#fff3f7;padding:12px;font:400 15px Nunito;resize:none;margin-bottom:8px}
+  color:var(--sheet-ink,var(--ink));padding:12px;font:400 15px Nunito;resize:none;margin-bottom:8px}
 .answers .danger{color:#ff9a9a}
 .tpl-row{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px}
 .tpl{flex:0 0 auto;padding:8px 12px;border-radius:999px;cursor:pointer;
@@ -423,6 +428,21 @@ const Theme = {
       s.setProperty('--gold', t.parts[1]);
       s.setProperty('--ink', light ? t.ink : '#fff6fa');
       s.setProperty('--muted', light ? 'rgba(36,48,68,.66)' : 'rgba(255,246,250,.66)');
+      /* har bir mavzu uchun o'qiladigan xat qog'ozi (sheet) */
+      s.setProperty('--sheet-bg', t.paper);
+      s.setProperty('--sheet-ink', t.ink);
+      s.setProperty('--sheet-muted', light ? 'rgba(36,48,68,.68)' : 'rgba(60,40,55,.68)');
+      s.setProperty('--sheet-accent', t.ink);
+      s.setProperty('--sheet-pattern',
+        'radial-gradient(120% 70% at 50% 0%, ' + t.bg[0] + '22, transparent 62%),' +
+        'radial-gradient(90% 60% at 50% 100%, ' + t.env[0] + '1c, transparent 70%)');
+      s.setProperty('--sheet-text-shadow', light ? 'none' : '0 1px 2px rgba(0,0,0,.14)');
+      s.setProperty('--foryou-glow', light
+        ? '0 2px 12px rgba(255,255,255,.95),0 0 28px rgba(120,140,180,.28)'
+        : '0 0 14px rgba(255,190,120,.95),0 0 40px rgba(255,111,174,.55)');
+      s.setProperty('--name-glow', light
+        ? '0 2px 12px rgba(255,255,255,.9)'
+        : '0 0 20px rgba(255,111,174,.85),0 0 60px rgba(160,107,255,.55)');
       /* yengil mavzuda toq shaffof qatlam kerak — aks holda matn ko'rinmaydi */
       s.setProperty('--glass', light ? 'rgba(255,255,255,.72)' : 'rgba(255,255,255,.065)');
       s.setProperty('--line', light ? 'rgba(36,48,68,.16)' : 'rgba(255,255,255,.14)');
@@ -459,6 +479,7 @@ const params = {
   ts: Number(Q.get('ts') || 0),                        // yozilgan vaqt (unix)
   stamp: '',                                          // emoji pechat
   seal: '',                                           // muhr rangi
+  memory: '', photos: [], photoUrls: [], hasMemory: false, // 📖 Bizning xotira
 };
 
 /* Bot havolasi `?d=<base64url JSON {t,o,theme,n}>` bilan ham ishlaydi */
@@ -896,6 +917,8 @@ function revealName() {
 function showTools() {
   UI.read.classList.remove('hidden');
   UI.tools.classList.remove('hidden');
+  UI.name.classList.add('tools');           // ism tugmalar ustiga tushmasin
+  UI.hint.classList.remove('on');           // hint va panel bir-biriga tegmasin
   UI.read.style.animation = 'letterIn .5s ease both';
   /* yuboruvchi video havola qo'ygan bo'lsa — tugmalar ostida "Meni bos" */
   if (params.media) {
@@ -967,6 +990,10 @@ async function loadFromServer() {
       if (j.mediaTitle) params.mediaTitle = String(j.mediaTitle).slice(0, 60);
       if (j.stamp) params.stamp = String(j.stamp).slice(0, 8);
       if (j.seal) params.seal = String(j.seal).slice(0, 12);
+      params.memory = String(j.memory || '');
+      params.photos = Array.isArray(j.photos) ? j.photos : [];
+      params.photoUrls = Array.isArray(j.photoUrls) ? j.photoUrls : [];
+      params.hasMemory = !!(j.hasMemory || params.memory || params.photos.length);
       params.ts = Number(j.ts || params.ts) || 0;
       if (Array.isArray(j.offers)) params.offers = j.offers.map(String).slice(0, 9);
       if (!params.name) params.name = j.mine ? '' : (j.fromName || '');
@@ -1028,6 +1055,64 @@ function sendAnswer(a, o, t) {
   }
 }
 
+/** Mini App API chaqiruvi (initData bilan) */
+async function postApi(action, extra) {
+  if (!tg || !tg.initData) return { ok: false, err: 'no_init' };
+  try {
+    const res = await fetch('/api/app', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ init: tg.initData, action,
+                                           l: Number(params.letterId) || 0 }, extra || {})),
+    });
+    return await res.json();
+  } catch (e) { return { ok: false }; }
+}
+
+/** «Sevging uchun kurashishni istaysanmi?» → eslatma va ikki tanlov */
+function buildMemoryDecision() {
+  const box = document.getElementById('answers');
+  if (!box) return;
+  box.innerHTML = '';
+  const note = document.createElement('p');
+  note.style.cssText = 'margin:6px 0 12px;font:700 15px Nunito;line-height:1.5;' +
+    'color:var(--sheet-ink,var(--ink));text-align:center';
+  note.textContent = '⚠️ Eslatma: bu kurashda faqat bir kishi harakat qilmaydi, ' +
+    'balki ikkala tomon harakat qiladi. Tayyormisan?';
+  box.appendChild(note);
+
+  const yes = document.createElement('button');
+  yes.className = 'btn btn-main';
+  yes.textContent = '✅ Ha, tayyorman';
+  yes.onclick = async () => {
+    showToast('Yo‘lga chiqmoqda…');
+    await postApi('memory_decision', { choice: 'yes' });
+    const url = location.pathname.replace(/letter\.html$/, 'game.html') +
+      '?l=' + encodeURIComponent(params.letterId);
+    location.href = url;
+  };
+  box.appendChild(yes);
+
+  const no = document.createElement('button');
+  no.className = 'btn btn-ghost';
+  no.textContent = '🙅 Menga bunday harakat kerak emas';
+  no.onclick = async () => {
+    await postApi('memory_decision', { choice: 'no' });
+    box.innerHTML = '';
+    const p = document.createElement('p');
+    p.style.cssText = 'margin:8px 0 14px;font:700 15px Nunito;line-height:1.5;' +
+      'color:var(--sheet-ink,var(--ink));text-align:center';
+    p.textContent = 'Yaxshi, lekin qilgan xatongni tushunib yetganingda kech bo‘lishi mumkin 💌 ' +
+      'Sherigingizga bu haqda xabar yuborildi.';
+    box.appendChild(p);
+    const back = document.createElement('button');
+    back.className = 'btn btn-ghost';
+    back.textContent = 'Orqaga';
+    back.onclick = buildAnswers;
+    box.appendChild(back);
+  };
+  box.appendChild(no);
+}
+
 /** Javob tugmalari + tayyor shablonlar (bir bosishda to‘ldirish) */
 function buildAnswers() {
   const box = document.getElementById('answers');
@@ -1067,6 +1152,13 @@ function buildAnswers() {
     showToast('Yuborilmoqda…');
     sendAnswer('yes', sel);
   });
+
+  if (params.hasMemory) {
+    mk('📖 Sevging uchun kurashishni istaysanmi?', 'btn-main', () => {
+      if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+      buildMemoryDecision();
+    });
+  }
 
   mk('✍️ Javob yozish', 'btn-ghost', () => {
     box.innerHTML = '';

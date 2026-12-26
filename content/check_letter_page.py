@@ -57,6 +57,10 @@ REQUIRED_MARKERS = {
     "3D sahna proyekti": "Scene.quad",
     "yorug'lik nurlari": "Fx.rays",
     "mavzu (serverdan)": "Theme.pick(params.theme)",
+    "xat qog'ozi rangi": "--sheet-ink",
+    "ism tugmalardan yuqorida": ".name.tools",
+    "kurash taklifi": "Sevging uchun kurashishni istaysanmi?",
+    "kurash qarori": "buildMemoryDecision",
 }
 
 LAYERS = ["QATLAM 1", "QATLAM 3", "QATLAM 8", "QATLAM 10", "QATLAM 11",

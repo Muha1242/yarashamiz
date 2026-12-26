@@ -988,8 +988,8 @@ check("JS: xat va kapsula sahnalari", js.count("showStage(") >= 3, js.count("sho
 check("CSS: sahna uslublari",
       ".lstage" in css and ".lpaper" in css and "paperIn" in css)
 check("CSS: portlash animatsiyasi", ".burst" in css and "burstFly" in css)
-check("cache-busting v19", "app.js?v=19" in idx_html
-      and "style.css?v=19" in idx_html)
+check("cache-busting v20", "app.js?v=20" in idx_html
+      and "style.css?v=20" in idx_html)
 
 # ------------------- 30. XAT SAHNASI 2.0 (ovoz/parallaks) ----------------
 check("JS: ochilish ovozi", "playOpenSound" in js and "AudioContext" in js)
@@ -999,7 +999,7 @@ check("JS: 'ochildi' muhr", "lstamp" in js and "OCHILDI" in js)
 check("CSS: zarralar va muhr",
       ".lparts" in css and ".lstamp" in css and "stampIn" in css)
 check("CSS: parallaks (translate)", "--px" in css and "--py" in css)
-check("cache-busting v19 (splash)", "app.js?v=19" in idx_html)
+check("cache-busting v20 (splash)", "app.js?v=20" in idx_html)
 check("bot: xat havolasida ism", '"n": st.r.get' in bot_src)
 check("api: kapsula fromName", "fromName" in open(os.path.join(ROOT, "api/app.py"),
                                                    encoding="utf-8").read())
@@ -1688,9 +1688,12 @@ _css2 = open(os.path.join(ROOT, "mini_app/style.css"), encoding="utf-8").read()
 check("dizayn 3D: perspektiva va 3D kaskad",
       "perspective:1400px" in _css2 and "rotateX(-10deg)" in _css2
       and "nth-child(n+9)" in _css2)
-check("dizayn 3D: tugma bosilishi va tab ko'tarilishi",
-      "rotateX(5deg)" in _css2 and "translateY(-3px) scale(1.04)" in _css2
-      and "preserve-3d" in _css2)
+check("dizayn: tugmalar qaltiramaydi (jitter yo'q)",
+      "rotateX(5deg)" not in _css2
+      and "translateY(-3px) scale(1.04)" not in _css2
+      and ".btn:active{transform:scale(.97)}" in _css2
+      and "function tiltView()" in js
+      and "v.style.removeProperty('--tiltx')" in js)
 
 # build/render: import vaqtida REDIS_URL KeyError bermasligi kerak
 # (aks holda Vercel butun build'ni to'xtaydi)
@@ -1755,6 +1758,120 @@ check("premium: letter.html yashirin xatni ko'rsatadi",
 check("premium: ilovada yashirin xat + hisobot bo'limlari bor",
       "reportSection" in _app_js and "Yashirin xat" in _app_js
       and "btn-on" in _app_js)
+
+# --------- 44. BOSQICH 1: TUGMALAR, FON, QALTIRASH ----------------------
+_letter_now2 = open(os.path.join(ROOT, "mini_app/letter.html"), encoding="utf-8").read()
+_app_js2 = open(os.path.join(ROOT, "mini_app/app.js"), encoding="utf-8").read()
+check("tuzatish: ism tugmalar ustiga tushmaydi (.name.tools)",
+      ".name.tools{bottom:calc(env(safe-area-inset-bottom) + 232px)}" in _letter_now2
+      and "UI.name.classList.add('tools')" in _letter_now2
+      and "UI.hint.classList.remove('on')" in _letter_now2)
+check("tuzatish: har mavzu uchun o'qiladigan xat fon va matn rangi",
+      "--sheet-bg" in _letter_now2 and "--sheet-ink" in _letter_now2
+      and "--foryou-glow" in _letter_now2 and "s.setProperty('--sheet-ink', t.ink)" in _letter_now2)
+check("tuzatish: fon tanlash jonli qo'llanadi (applyTheme)",
+      "const applyTheme = (k, label)" in _app_js2
+      and "previewPaper.className = 'pl-inner theme-' + k" in _app_js2
+      and "c1.className = 'card theme-' + k" in _app_js2
+      and "applyTheme(S.theme)" in _app_js2)
+check("tuzatish: yengil mavzularda matn rangi moslashadi",
+      "LIGHT_THEMES" in _app_js2 and "INK_FOR" in _app_js2
+      and ".letter-preview" in _css2)
+
+# --------- 45. «BIZNING XOTIRA» + «YURAK YO'LI» O'YINI -------------------
+_photo_src = open(os.path.join(ROOT, "api/photo.py"), encoding="utf-8").read()
+_game_html = open(os.path.join(ROOT, "mini_app/game.html"), encoding="utf-8").read()
+_game_pub = os.path.join(ROOT, "public/mini_app/game.html")
+check("xotira: foto API imzolangan havola (token chiqmaydi)",
+      "def photo_url" in open(os.path.join(ROOT, "api/app.py"), encoding="utf-8").read()
+      and "def sig_ok" in _photo_src
+      and "BOT_TOKEN" not in _game_html)
+
+_memlid = st.add_letter(9951, "Xotira xati", ["Kino"], "mint",
+                        memory="Birinchi uchrashgan kunimiz 🌹",
+                        photos=["AbCdEfGh1234567890", "ZyXwVuTsRqPoNmLkJi"])
+_ML = st.letter(_memlid)
+check("xotira: matn va rasmlar saqlanadi",
+      _ML["memory"].startswith("Birinchi uchrashgan")
+      and len(_ML["photos"]) == 2, _ML)
+_oldlid = st.add_letter(9950, "Eski xat", ["Kino"], "classic")
+_old = st.letter(_oldlid)
+check("xotira: eski xatlar buzilmaydi",
+      _old is not None and _old.get("memory", "") == "" and _old.get("photos") == [])
+
+_mr = api_app._newletter(9952, {"text": "Xotira", "offers": ["Kino"],
+                                "theme": "mint",
+                                "memory": "Bizning birinchi sayrimiz",
+                                "photos": ["GoodFileId_123456789", "bad!", "GoodFileId_123456789"]})
+check("api: xotira yaratiladi va noto'g'ri file_id rad etiladi",
+      _mr.get("ok") and len(st.letter(_mr["id"])["photos"]) == 1
+      and st.letter(_mr["id"])["memory"] == "Bizning birinchi sayrimiz", _mr)
+_ml = api_app._letter(9951, {"l": _memlid})
+check("api: xat javobida xotira, rasmlar va imzolangan havolalar bor",
+      _ml.get("ok") and _ml.get("hasMemory") is True
+      and len(_ml.get("photoUrls", [])) == 2
+      and all("/api/photo?l=" in u and "&sig=" in u for u in _ml["photoUrls"]), _ml)
+check("api: rasm havolasi tajovuzkor tomonidan yasalmaydi (faqat egasi)",
+      api_app._letter(9953, {"l": _memlid})["err"] == "not_yours")
+
+st.set_receiver(_memlid, 9952)
+_ms = api_app._mem_letter(9952, {"l": _memlid})
+check("api: memory_start faqat xat egasi/qabul qiluvchiga",
+      _ms.get("ok") and _ms["memory"].startswith("Birinchi")
+      and api_app._mem_letter(9954, {"l": _memlid})["err"] == "not_yours", _ms)
+
+_d1 = api_app._mem_decision(9952, {"l": _memlid, "choice": "yes"})
+_d2 = api_app._mem_decision(9952, {"l": _memlid, "choice": "no"})
+check("api: kurash qarori bir marta yoziladi",
+      _d1.get("ok") and _d1["first"] is True
+      and _d2.get("ok") and _d2["first"] is False
+      and st.memory_get_decision(_memlid, 9952) == "yes")
+check("api: noto'g'ri tanlov va begona qaror rad etiladi",
+      api_app._mem_decision(9952, {"l": _memlid, "choice": "hack"})["err"] == "bad_choice"
+      and api_app._mem_decision(9951, {"l": _memlid, "choice": "no"})["err"] == "not_yours")
+
+_gr = api_app._game_result(9951, {"l": _memlid, "moves": 18, "obstacles": 6,
+                                  "secs": 74, "falls": 2, "won": True})
+check("api: o'yin statistikasi saqlanadi (idempotent)",
+      _gr.get("ok") and st.game_stats(_memlid, 9951)["moves"] == 18
+      and st.game_stats(_memlid, 9951)["obstacles"] == 6
+      and st.game_stats(_memlid, 9951)["secs"] == 74)
+_ms2 = api_app._mem_letter(9952, {"l": _memlid})
+check("api: qabul qiluvchi yuboruvchi statistikasini ko'radi",
+      _ms2.get("ok") and _ms2["senderStats"]["moves"] == 18, _ms2)
+
+_rc1 = api_app._reconcile(9952, {"l": _memlid})
+_rc2 = api_app._reconcile(9952, {"l": _memlid})
+check("api: «Yarashaman» bir marta xabar yuboradi",
+      _rc1.get("ok") and _rc1["first"] is True
+      and _rc2.get("ok") and _rc2["first"] is False
+      and st.is_reconciled(_memlid))
+check("api: «Yarashaman» faqat qabul qiluvchidan",
+      api_app._reconcile(9951, {"l": _memlid})["err"] == "not_yours")
+
+check("api/photo: imzolangan havola tekshiruvi",
+      api_app.photo_url(_memlid, 0).startswith("/api/photo?l=" + str(_memlid))
+      and "sig_ok" in _photo_src and "urllib.request.urlopen" in _photo_src)
+check("letter.html: «Sevging uchun kurashishni istaysanmi?» va qaror ekrani",
+      "Sevging uchun kurashishni istaysanmi?" in _letter_now2
+      and "buildMemoryDecision" in _letter_now2
+      and "Ha, tayyorman" in _letter_now2
+      and "Menga bunday harakat kerak emas" in _letter_now2
+      and "memory_decision" in _letter_now2)
+check("app.js: xotira matni + rasm yuklash",
+      "Bizning xotira" in _app_js2 and "compressImage" in _app_js2
+      and "upload_photo" in _app_js2 and "photos: S.photos.map" in _app_js2)
+check("game.html: Yurak yo'li, statistika, sandiq, yarashish",
+      "Yurak yo'li" in _game_html and "Boshlash" in _game_html
+      and "game_result" in _game_html and "Nihoyat yetib keldingiz" in _game_html
+      and "Yarashaman" in _game_html and "reconcile" in _game_html
+      and "Tushunmovchilik" in _game_html and "O'jarlik" in _game_html)
+check("game.html: public nusxasi sinxron",
+      os.path.isfile(_game_pub)
+      and open(_game_pub, encoding="utf-8").read() == _game_html)
+check("bot: keyinroq/to'xtatish xabarlarida motivatsiya bor",
+      "faqat siz harakat qilsangiz" in open(os.path.join(ROOT, "bot.py"),
+                                            encoding="utf-8").read())
 
 print()
 if FAILS:

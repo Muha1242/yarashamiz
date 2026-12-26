@@ -122,21 +122,33 @@ def get_pts(pid):
 
 
 # -------------------------------- XATLAR --------------------------------
+MAX_MEMORY_PHOTOS = 5          # «Bizning xotira» uchun eng ko'p rasm
+MEMORY_TEXT_MAX = 600
+
+
 def add_letter(sender, text, offers, theme, anon=False, media="", media_title="",
-               stamp="", seal=""):
+               stamp="", seal="", memory="", photos=""):
     """Xat yaratadi.
 
     anon=True — yashirin xat (yuboruvchi nomi ko'rinmaydi, premium).
     media/media_title — premium "video xat" havolasi.
     stamp/seal — bezak: emoji pechat va muhr rangi (ixtiyoriy).
+    memory/photos — «Bizning xotira»: voqea matni va Telegram rasm file_id'lari.
     """
     lid = r.incr("seq:letters")
+    if isinstance(photos, str):
+        try:
+            photos = json.loads(photos or "[]")
+        except Exception:  # noqa: BLE001
+            photos = []
+    photos = [str(x) for x in (photos or []) if x][:MAX_MEMORY_PHOTOS]
     r.hset(f"letter:{lid}", mapping={
         "sender": sender, "text": text, "offers": json.dumps(offers),
         "theme": theme, "ts": int(time.time()), "receiver": "", "thn": 0,
         "anon": 1 if anon else 0,
         "media": str(media or "")[:500], "media_title": str(media_title or "")[:60],
-        "stamp": str(stamp or "")[:8], "seal": str(seal or "")[:12]})
+        "stamp": str(stamp or "")[:8], "seal": str(seal or "")[:12],
+        "memory": str(memory or "")[:600], "photos": json.dumps(photos)})
     r.sadd(f"mine:{sender}", lid)
     r.incr(f"cnt:letters:{today()}")
     try:                                 # cooldown uchun oxirgi xat vaqti
@@ -156,12 +168,17 @@ def letter(lid):
         offers = json.loads(d.get("offers") or "[]")
     except Exception:  # noqa: BLE001
         offers = []
+    try:
+        photos = json.loads(d.get("photos") or "[]")
+    except Exception:  # noqa: BLE001
+        photos = []
     return {"id": int(lid), "sender": int(d["sender"]), "text": d.get("text", ""),
             "offers": offers, "theme": d.get("theme") or "classic",
             "ts": int(d.get("ts") or 0), "receiver": int(d.get("receiver") or 0),
             "thn": int(d.get("thn") or 0), "anon": int(d.get("anon") or 0),
             "media": d.get("media") or "", "media_title": d.get("media_title") or "",
-            "stamp": d.get("stamp") or "", "seal": d.get("seal") or ""}
+            "stamp": d.get("stamp") or "", "seal": d.get("seal") or "",
+            "memory": d.get("memory") or "", "photos": photos}
 
 
 def set_receiver(lid, u):
@@ -1150,3 +1167,49 @@ def admin_stats():
             "voices": int(r.get("seq:voices") or 0),
             "reports": r.llen("reports"),
             "feedback": r.llen("feedback")}
+
+
+# ---------------- «BIZNING XOTIRA» VA KURASH O'YINI ----------------
+def memory_decision(lid, user, choice):
+    """Qabul qiluvchining tanlovi bir marta yoziladi (yes/no/later/stop)."""
+    return bool(r.set(f"memdec:{lid}:{user}", str(choice)[:16], nx=True, ex=90 * 86400))
+
+
+def memory_get_decision(lid, user):
+    return r.get(f"memdec:{lid}:{user}") or ""
+
+
+def save_game_stats(lid, user, moves, obstacles, secs, falls, won):
+    """O'yin natijasi idempotent saqlanadi (bir marta yoziladi)."""
+    key = f"gstat:{lid}:{user}"
+    raw = r.get(key)
+    if raw:
+        try:
+            return json.loads(raw)
+        except Exception:  # noqa: BLE001
+            pass
+    d = {"moves": max(0, min(999, int(moves or 0))),
+         "obstacles": max(0, min(99, int(obstacles or 0))),
+         "secs": max(0, min(3600, int(secs or 0))),
+         "falls": max(0, min(99, int(falls or 0))),
+         "won": 1 if won else 0}
+    r.set(key, json.dumps(d), ex=90 * 86400)
+    return d
+
+
+def game_stats(lid, user):
+    raw = r.get(f"gstat:{lid}:{user}")
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def set_reconciled(lid):
+    return bool(r.set(f"reconciled:{lid}", 1, nx=True, ex=90 * 86400))
+
+
+def is_reconciled(lid):
+    return bool(r.get(f"reconciled:{lid}"))

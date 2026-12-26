@@ -263,23 +263,13 @@ function startTilt(stage) {
   });
 }
 
-/* Ilova bo'limlari — barmoq harakati bilan yengil parallaks (3D) */
+/* Ilova bo'limlari — 3D egilish o'chirildi: tugmalar qaltiramasligi uchun
+   #view butunlay tekis turadi, animatsiya faqat fon/bezak qatlamida qoladi. */
 function tiltView() {
   const v = $('view');
   if (!v) return;
-  const apply = (x, y) => {
-    v.style.setProperty('--tiltx', (x * 3.2).toFixed(2) + 'deg');
-    v.style.setProperty('--tilty', (y * -2.6).toFixed(2) + 'deg');
-  };
-  let raf = 0, px = 0, py = 0;
-  window.addEventListener('pointermove', (e) => {
-    const r = v.getBoundingClientRect();
-    px = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 2;
-    py = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 2;
-    if (raf) return;
-    raf = requestAnimationFrame(() => { raf = 0; apply(px, py); });
-  }, { passive: true });
-  window.addEventListener('pointerleave', () => apply(0, 0), { passive: true });
+  v.style.removeProperty('--tiltx');
+  v.style.removeProperty('--tilty');
 }
 
 function buildParticles(theme) {
@@ -375,6 +365,25 @@ function viewWrite(v) {
   });
 }
 
+/** Telefondagi rasmni yuborish uchun siqadi (Vercel 4.5 MB chegarasiga sig'ishi uchun) */
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 900 / Math.max(img.width || 900, img.height || 900));
+      const c = document.createElement('canvas');
+      c.width = Math.round((img.width || 900) * k);
+      c.height = Math.round((img.height || 900) * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('rasm')); };
+    img.src = url;
+  });
+}
+
 function buildForm(v, f) {
   const S = { offers: [], theme: 'classic', custom: [], anon: false, stamp: '', seal: 'red' };
 
@@ -440,19 +449,47 @@ function buildForm(v, f) {
   c2.appendChild(ownRow);
   v.appendChild(c2);
 
-  /* --- dizayn --- */
+  /* --- dizayn: tanlangan fon darhol xat maydoniga va qog'ozga qo'llanadi --- */
+  const LIGHT_THEMES = new Set(['marmar', 'paper', 'blossom', 'sky']);
+  const INK_FOR = { marmar: '#243044', paper: '#4a3520',
+                    blossom: '#5a2440', sky: '#20344a' };
   const c3 = h('div', 'card');
   c3.appendChild(h('h2', '', '🎨 Dizayn'));
+  const preview = h('div', 'letter-preview');
+  const previewPaper = h('div', 'pl-inner');
+  const previewText = h('div', 'pl-text', 'Xatingiz shu fonda yoziladi 💌');
+  previewPaper.appendChild(previewText);
+  preview.appendChild(previewPaper);
+  c3.appendChild(preview);
+  const previewCap = h('span', 'letter-preview-cap', 'Tanlangan fon: Klassik');
+  c3.appendChild(previewCap);
+
   const tgrid = h('div', 'tgrid');
   const syncTheme = () => tgrid.querySelectorAll('.tbtn').forEach(
     (x) => x.classList.toggle('on', x.dataset.theme === S.theme));
+  const applyTheme = (k, label) => {
+    S.theme = k;
+    const light = LIGHT_THEMES.has(k);
+    const ink = INK_FOR[k] || '#fff3f7';
+    /* xat yozish maydoni ham tanlangan fonga moslashadi */
+    c1.className = 'card theme-' + k;
+    ta.style.color = ink;
+    ta.style.background = light ? 'rgba(255,255,255,.62)' : 'rgba(255,255,255,.08)';
+    ta.style.borderColor = light ? 'rgba(36,48,68,.22)' : 'rgba(255,255,255,.20)';
+    cnt.style.color = light ? 'rgba(36,48,68,.68)' : '';
+    /* qog'oz oldindan ko'rish */
+    previewPaper.className = 'pl-inner theme-' + k;
+    previewText.style.color = ink;
+    previewCap.textContent = 'Tanlangan fon: ' + (label ||
+      (f.themes.find((t) => t.id === k) || {}).name || k);
+    syncTheme();
+  };
   f.themes.forEach((t) => {
     const b = h('button', 'tbtn' + (t.id === S.theme ? ' on' : '') + (t.ok ? '' : ' lock'), t.name);
     b.onclick = () => {
       haptic();
       if (!t.ok) return alert('Bu dizayn Premium uchun 💎');
-      S.theme = t.id;
-      syncTheme();
+      applyTheme(t.id, t.name);
     };
     b.dataset.theme = t.id;
     tgrid.appendChild(b);
@@ -478,8 +515,9 @@ function buildForm(v, f) {
     const b = h('button', 'tbtn', label);
     b.onclick = () => {
       haptic();
-      S.theme = MOOD[k][0]; S.stamp = MOOD[k][1];
-      syncTheme(); syncStamp();
+      const tk = MOOD[k][0];
+      S.stamp = MOOD[k][1];
+      applyTheme(tk, label); syncStamp();
     };
     mrow.appendChild(b);
   });
@@ -504,8 +542,74 @@ function buildForm(v, f) {
     });
   c3.appendChild(ggrid);
   syncSeal();
+  applyTheme(S.theme);
 
   v.appendChild(c3);
+
+  /* --- 📖 Bizning xotira: voqea + birga tushgan rasmlar --- */
+  S.memory = ''; S.photos = [];
+  const mc = h('div', 'card');
+  mc.appendChild(h('h2', '', '📖 Bizning xotira'));
+  mc.appendChild(h('p', 'hint',
+    'Birinchi tanishgan kuningiz yoki yuzingizga tabassum keltiradigan voqea. '
+    + 'Juftingiz kurash o\'yinidan o\'tib, sandiqdan ko\'radi 💞'));
+  const mta = document.createElement('textarea');
+  mta.placeholder = 'Eng qiziqarli voqeamiz…';
+  mta.maxLength = 600;
+  mta.style.cssText = 'width:100%;min-height:84px;margin-top:10px;border-radius:14px;'
+    + 'border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);'
+    + 'color:#fff3f7;padding:12px;font:400 14px Nunito;resize:none';
+  mta.oninput = () => { S.memory = mta.value.trim(); };
+  mc.appendChild(mta);
+
+  const phRow = h('div');
+  phRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:10px';
+  mc.appendChild(phRow);
+  const renderPhotos = () => {
+    phRow.innerHTML = '';
+    S.photos.forEach((p, i) => {
+      const wrap = h('div');
+      wrap.style.cssText = 'position:relative;width:68px;height:68px';
+      const im = document.createElement('img');
+      im.src = p.preview; im.alt = 'xotira';
+      im.style.cssText = 'width:68px;height:68px;object-fit:cover;border-radius:12px;border:1px solid rgba(255,255,255,.2)';
+      const del = h('button', '', '×');
+      del.style.cssText = 'position:absolute;top:-6px;right:-6px;width:22px;height:22px;border:0;'
+        + 'border-radius:99px;background:#ff4d8d;color:#fff;font:800 14px Nunito;cursor:pointer';
+      del.onclick = () => { S.photos.splice(i, 1); renderPhotos(); };
+      wrap.appendChild(im); wrap.appendChild(del); phRow.appendChild(wrap);
+    });
+    if (S.photos.length < 5) {
+      const add = h('button', 'btn btn-ghost btn-sm', '📷 Rasm');
+      add.style.cssText = 'min-width:78px;min-height:68px;font-size:12px';
+      add.onclick = () => file.click();
+      phRow.appendChild(add);
+    }
+  };
+  const file = document.createElement('input');
+  file.type = 'file'; file.accept = 'image/*'; file.multiple = true;
+  file.style.display = 'none';
+  file.onchange = async () => {
+    const list = Array.from(file.files || []).slice(0, 5 - S.photos.length);
+    file.value = '';
+    for (const f of list) {
+      try {
+        showToast('Rasm yuklanmoqda…');
+        const b64 = await compressImage(f);
+        const r = await api('upload_photo', { b64 });
+        if (r.ok && r.file_id) {
+          S.photos.push({ file_id: r.file_id, preview: b64 });
+          renderPhotos();
+          showToast('Rasm saqlandi ✅');
+        } else {
+          showToast(r.err === 'too_big' ? 'Rasm juda katta' : 'Rasm yuklanmadi', true);
+        }
+      } catch (e) { showToast('Rasmni o\'qib bo\'lmadi', true); }
+    }
+  };
+  mc.appendChild(file);
+  renderPhotos();
+  v.appendChild(mc);
 
   /* --- premium: 🕶 yashirin xat + 🎬 video xat --- */
   let mediaInput = null, mediaTitleInput = null;
@@ -562,6 +666,7 @@ function buildForm(v, f) {
     const r = await api('newletter', {
       text, offers: S.offers, theme: S.theme, anon: S.anon,
       stamp: S.stamp, seal: S.seal,
+      memory: S.memory, photos: S.photos.map((p) => p.file_id),
       media: mediaInput ? mediaInput.value.trim() : '',
       mediaTitle: mediaTitleInput ? mediaTitleInput.value.trim() : '',
     });
@@ -576,6 +681,7 @@ function buildForm(v, f) {
     confetti();
     ta.value = ''; cnt.textContent = '0 / ' + f.textMax;
     S.offers = []; S.custom = []; renderOffers();
+    S.memory = ''; S.photos = []; mta.value = ''; renderPhotos();
     out.style.display = 'flex';
     out.style.flexDirection = 'column';
     out.style.gap = '10px';

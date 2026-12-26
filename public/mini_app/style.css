@@ -147,17 +147,25 @@ body::before{content:"";position:fixed;inset:-20%;pointer-events:none;z-index:0;
 .card.theme-ocean{background:linear-gradient(150deg,rgba(40,120,220,.22),rgba(30,180,200,.13));border-color:rgba(80,170,240,.4)}
 .card.theme-royal{background:linear-gradient(150deg,rgba(120,50,180,.26),rgba(180,60,120,.13));border-color:rgba(200,120,240,.4)}
 
+/* ===== yozish formasida jonli fon oldindan ko'rish ===== */
+.letter-preview{height:104px;border-radius:var(--r-sm);border:1px solid var(--line-2);
+  overflow:hidden;box-shadow:0 8px 22px rgba(0,0,0,.22)}
+.letter-preview .pl-inner{height:100%;border-radius:0;animation:none}
+.letter-preview .pl-text{font-size:15px;line-height:1.4;-webkit-line-clamp:4;font-weight:700}
+.letter-preview-cap{display:block;margin-top:6px;font:700 11px Nunito;color:var(--muted);text-align:center}
+
 /* ===== dizayn tanlash ===== */
 .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.tbtn{min-height:46px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--glass);
-      color:var(--ink);font:700 13.5px Nunito;transition:.2s}
+.tbtn{min-height:56px;padding:6px 8px;line-height:1.25;border-radius:var(--r-sm);
+      border:1px solid var(--line);background:var(--glass);
+      color:var(--ink);font:700 13.5px Nunito;transition:background .2s,border-color .2s,color .2s}
 .tbtn.on{background:linear-gradient(135deg,var(--pink),var(--purple));border-color:transparent;color:#fff}
 .tbtn.lock{opacity:.45}
 
 /* ===== KONVERT ICHIDAGI QOG'OZ (xat) ===== */
 .env-letter{padding:0;overflow:hidden;align-items:stretch;justify-content:stretch}
 .pl-inner{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
-  padding:12px 10px;border-radius:var(--r-sm);animation:bubble 5s ease-in-out infinite;
+  padding:12px 10px;border-radius:var(--r-sm);
   background:linear-gradient(180deg,#fff8f2,#f6e3d5);transition:background .45s}
 @keyframes bubble{50%{transform:translateY(-5px) rotate(.9deg) scale(1.018)}}
 .pl-text{font-family:Caveat,cursive;font-size:13px;line-height:1.34;color:#3a1a2e;text-align:center;
@@ -253,10 +261,10 @@ body::after{ /* yumshoq vinyetka */
   border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.1),var(--shadow-2);
   backdrop-filter:blur(14px) saturate(1.15);
-  transform-style:preserve-3d;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .25s;
+  transition:box-shadow .25s,border-color .25s;
 }
-.card:hover{transform:translateY(-4px) rotateX(3deg)}
-.card:active{transform:translateY(-1px) rotateX(1deg) scale(.995)}
+.card:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 14px 34px rgba(0,0,0,.28)}
+.card:active{transform:scale(.995)}
 .card h2{
   margin:0 0 12px;font:800 18px Nunito;letter-spacing:.2px;
   color:var(--gold);   /* emoji o'z rangida ko'rinishi uchun oddiy rang */
@@ -280,7 +288,7 @@ body::after{ /* yumshoq vinyetka */
 /* tugmalar */
 .btn{min-height:52px;border-radius:var(--r-md);font:800 15px Nunito;letter-spacing:.2px;
   position:relative;overflow:hidden;transition:transform .14s ease,box-shadow .2s ease,background .2s}
-.btn:active{transform:scale(.96) translateY(2px) rotateX(5deg)}
+.btn:active{transform:scale(.97)}
 .btn:focus-visible{outline:none;box-shadow:var(--ring)}
 .btn-main{
   background:var(--tg-btn);
@@ -311,13 +319,12 @@ body::after{ /* yumshoq vinyetka */
   background:rgba(24,9,36,.9);border:1px solid var(--line-2);
   box-shadow:0 20px 46px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.1);
 }
-.tabs button{border-radius:var(--r-md);min-height:54px;transition:transform .18s,opacity .18s,background .25s}
+.tabs button{border-radius:var(--r-md);min-height:54px;transition:opacity .18s,background .25s,box-shadow .25s}
 .tabs button.on{
   background:linear-gradient(150deg,var(--pink),var(--purple));
   box-shadow:0 10px 22px rgba(160,80,220,.45),inset 0 1px 0 rgba(255,255,255,.3);
-  transform:translateY(-3px) scale(1.04);
 }
-.tabs button:active{transform:scale(.94)}
+.tabs button:active{transform:scale(.97)}
 
 /* ===== mavzu tanlash: rangli nishon ===== */
 .tbtn[data-theme]{

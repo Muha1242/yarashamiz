@@ -83,6 +83,16 @@ def verify(init_data: str):
     return verify_ex(init_data)[0]
 
 
+def photo_url(lid, idx, ttl=3600):
+    """Imzolangan rasm havolasi (/api/photo) — BOT_TOKEN mijozga chiqmaydi."""
+    exp = int(time.time()) + ttl
+    msg = f"{int(lid)}:{int(idx)}:{exp}".encode()
+    mac = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256)
+    mac.update(msg)
+    return (f"/api/photo?l={int(lid)}&i={int(idx)}&e={exp}"
+            f"&sig={mac.hexdigest()}")
+
+
 def _me(u, usr):
     import bot as core
     import store as st
@@ -281,6 +291,10 @@ def _letter(u, d):
         "anon": L.get("anon", 0),
         "media": L.get("media", ""), "mediaTitle": L.get("media_title", ""),
         "stamp": L.get("stamp", ""), "seal": L.get("seal", ""),
+        "memory": L.get("memory", ""), "photos": L.get("photos", []),
+        "photoUrls": [photo_url(L["id"], i)
+                      for i in range(len(L.get("photos", [])))],
+        "hasMemory": bool(L.get("memory") or L.get("photos")),
         "changesLeft": max(0, st.THEME_LIMIT - int(L.get("thn") or 0)),
         "themes": [{"id": t, "name": n, "prem": t in core.PREMIUM_THEMES,
                     "ok": t not in core.PREMIUM_THEMES or st.is_prem(u)}
@@ -406,6 +420,16 @@ def _newletter(u, d):
     if seal not in core.SEALS:
         seal = ""
 
+    # --- «Bizning xotira»: voqea matni + birga tushgan rasmlar (file_id) ---
+    memory = str(d.get("memory") or "").strip()[:st.MEMORY_TEXT_MAX]
+    raw_photos = d.get("photos") or []
+    photos = []
+    if isinstance(raw_photos, list):
+        for fid in raw_photos[:st.MAX_MEMORY_PHOTOS]:
+            fid = str(fid).strip()
+            if fid and re.fullmatch(r"[A-Za-z0-9_-]{10,128}", fid) and fid not in photos:
+                photos.append(fid)
+
     if not prem and st.count_today_letters(u, st.day_start_ts()) >= core.DAILY_LIMIT:
         return {"ok": False, "err": "limit", "limit": core.DAILY_LIMIT}
 
@@ -414,7 +438,8 @@ def _newletter(u, d):
     if left > 0:
         return {"ok": False, "err": "cooldown", "wait": max(1, left // 60)}
 
-    lid = st.add_letter(u, text, offers, theme, anon, media, media_title, stamp, seal)
+    lid = st.add_letter(u, text, offers, theme, anon, media, media_title,
+                        stamp, seal, memory, photos)
     st.touch(u)
     st.claim_reward(u)              # claim + ball/premium birga (atomar)
     uname = bot_username()
@@ -719,6 +744,134 @@ def _letter_seen(u, d):
     return {"ok": True, "notified": bool(first)}
 
 
+def _mem_letter(u, d):
+    """«Bizning xotira» ma'lumotlari: faqat xat egasi yoki qabul qiluvchi."""
+    import store as st
+    try:
+        lid = int(d.get("l") or 0)
+    except (TypeError, ValueError):
+        return {"ok": False, "err": "bad_id"}
+    L = st.letter(lid) if lid else None
+    if not L or (L["sender"] != u and L["receiver"] != u):
+        return {"ok": False, "err": "not_yours"}
+    return {"ok": True, "id": lid, "mine": L["sender"] == u,
+            "memory": L.get("memory", ""), "photos": L.get("photos", []),
+            "photoUrls": [photo_url(lid, i) for i in range(len(L.get("photos", [])))],
+            "senderStats": st.game_stats(lid, L["sender"]),
+            "receiverStats": st.game_stats(lid, u),
+            "decision": st.memory_get_decision(lid, u),
+            "reconciled": st.is_reconciled(lid)}
+
+
+def _mem_decision(u, d):
+    """Qabul qiluvchining «Kurash» qarori + yuboruvchiga xabar."""
+    import store as st
+    try:
+        lid = int(d.get("l") or 0)
+    except (TypeError, ValueError):
+        return {"ok": False, "err": "bad_id"}
+    choice = str(d.get("choice") or "")
+    if choice not in ("yes", "no", "later", "stop"):
+        return {"ok": False, "err": "bad_choice"}
+    L = st.letter(lid) if lid else None
+    if not L or L["receiver"] != u:
+        return {"ok": False, "err": "not_yours"}
+    first = st.memory_decision(lid, u, choice)
+    if first:
+        messages = {
+            "yes": "💌 <b>Sherigingiz sevgingiz uchun kurashishga tayyor!</b>\n"
+                   "U «Yurak yo'li» o'yiniga o'tdi. Ikkalangiz ham harakat qilsangizgina yarashasiz ❤️",
+            "no": "💔 <b>Sherigingiz o'yinni o'ynamadi — u harakat qilishdan qaytdi.</b>\n"
+                  "Yaxshi, lekin qilgan xatongizni tushunib yetganingizda kech bo'lishi mumkin. "
+                  "O'ylab ko'ring: nega faqat siz harakat qilishingiz kerak? "
+                  "Sevgi — ikki tomonlama harakat 💞",
+            "later": "⏳ Sherigingiz hozircha o'ylab ko'rmoqchi. Sabr qiling — "
+                     "yaxshi gap har doim o'z vaqtida yetib boradi 🤍",
+        }
+        if choice in messages:
+            _notify(L["sender"], messages[choice])
+    return {"ok": True, "choice": choice, "first": first}
+
+
+def _game_result(u, d):
+    """O'yin statistikasini saqlash (idempotent)."""
+    import store as st
+    try:
+        lid = int(d.get("l") or 0)
+    except (TypeError, ValueError):
+        return {"ok": False, "err": "bad_id"}
+    L = st.letter(lid) if lid else None
+    if not L or (L["sender"] != u and L["receiver"] != u):
+        return {"ok": False, "err": "not_yours"}
+    s = st.save_game_stats(lid, u, d.get("moves"), d.get("obstacles"),
+                           d.get("secs"), d.get("falls"), bool(d.get("won")))
+    return {"ok": True, "stats": s}
+
+
+def _reconcile(u, d):
+    """«Yarashaman» → yuboruvchiga xabar, bir marta."""
+    import store as st
+    try:
+        lid = int(d.get("l") or 0)
+    except (TypeError, ValueError):
+        return {"ok": False, "err": "bad_id"}
+    L = st.letter(lid) if lid else None
+    if not L or L["receiver"] != u:
+        return {"ok": False, "err": "not_yours"}
+    first = st.set_reconciled(lid)
+    if first:
+        _notify(L["sender"], "🎉 <b>Juftingiz yarashish taklifingizni qabul qildi!</b>\n"
+                             "Shuncha harakatdan keyin sizlar yana birgasiz 💌 "
+                             "Endi bir-biringizni qadrlang ❤️")
+    return {"ok": True, "first": first}
+
+
+def _upload_photo(u, d):
+    """Mini App'dan rasm qabul qilib, Telegram'ga xavfsiz saqlaydi.
+
+    Qaytaradi: file_id (faqat bu bot ichida amal qiladi).
+    """
+    import base64
+    import bot as core
+    from aiogram.types import BufferedInputFile
+    raw = str(d.get("b64") or "")
+    if "," in raw[:80]:
+        raw = raw.split(",", 1)[1]
+    try:
+        data = base64.b64decode(raw, validate=True)
+    except Exception:  # noqa: BLE001
+        return {"ok": False, "err": "bad_image"}
+    if len(data) > 1_600_000:
+        return {"ok": False, "err": "too_big"}
+    if not (data.startswith(b"\xff\xd8\xff") or data.startswith(b"\x89PNG\r\n\x1a\n")):
+        return {"ok": False, "err": "bad_image"}
+    chat = (os.environ.get("MEMORY_CHAT_ID") or os.environ.get("CHANNEL_ID")
+            or os.environ.get("ADMIN_ID") or "").strip()
+    if chat.lstrip("-").isdigit():
+        chat = int(chat)
+    if not chat:
+        return {"ok": False, "err": "no_storage"}
+    from aiogram.client.session.aiohttp import AiohttpSession
+    core.bot.session = AiohttpSession()
+
+    async def go():
+        try:
+            m = await core.bot.send_photo(
+                chat, BufferedInputFile(data, filename="memory.jpg"),
+                caption="📖 Bizning xotira (Yarashamiz)")
+            return (m.photo or [None])[-1]
+        finally:
+            try:
+                await core.bot.session.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    msg = asyncio.run(go())
+    if not msg or not getattr(msg, "file_id", ""):
+        return {"ok": False, "err": "upload_failed"}
+    return {"ok": True, "file_id": msg.file_id}
+
+
 ACTIONS = {"me": lambda u, usr, d: _me(u, usr),
            "library": lambda u, usr, d: _library(u),
            "letter_seen": lambda u, usr, d: _letter_seen(u, d),
@@ -738,7 +891,12 @@ ACTIONS = {"me": lambda u, usr, d: _me(u, usr),
            "coupons": lambda u, usr, d: _coupons(u),
            "coupon_new": lambda u, usr, d: _coupon_new(u, d),
            "coupon_use": lambda u, usr, d: _coupon_use(u, d),
-           "newletter": lambda u, usr, d: _newletter(u, d)}
+           "newletter": lambda u, usr, d: _newletter(u, d),
+           "memory_start": lambda u, usr, d: _mem_letter(u, d),
+           "memory_decision": lambda u, usr, d: _mem_decision(u, d),
+           "game_result": lambda u, usr, d: _game_result(u, d),
+           "reconcile": lambda u, usr, d: _reconcile(u, d),
+           "upload_photo": lambda u, usr, d: _upload_photo(u, d)}
 
 
 class handler(BaseHTTPRequestHandler):

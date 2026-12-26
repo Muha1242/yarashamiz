@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b0929">
+<title>Yarashamiz — Yurak yo'li</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#16071f;--pink:#ff7aa8;--gold:#f7c98b;--purple:#a06bff;
+  --ink:#fff6fa;--muted:rgba(255,246,250,.72);--glass:rgba(255,255,255,.08);
+  --line:rgba(255,255,255,.18);--r:20px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:Nunito,system-ui,sans-serif;user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;z-index:4;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;padding:22px 18px
+  calc(env(safe-area-inset-bottom) + 24px);overflow-y:auto;
+  background:linear-gradient(180deg,rgba(22,7,31,.55),rgba(22,7,31,.88))}
+.screen.on{display:flex}
+.card{width:100%;max-width:400px;background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.05));
+  border:1px solid var(--line);border-radius:var(--r);padding:20px;
+  box-shadow:0 18px 44px rgba(0,0,0,.35);backdrop-filter:blur(12px)}
+h1{margin:0 0 8px;font:800 23px Nunito;color:#ffd9a8;text-align:center}
+h2{margin:0 0 8px;font:800 18px Nunito;color:var(--gold);text-align:center}
+p{margin:0 0 10px;font:600 14.5px Nunito;line-height:1.5;color:var(--ink);text-align:center}
+.sub{color:var(--muted);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.stat{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:14px;
+  padding:10px 6px;text-align:center}
+.stat b{display:block;font:800 20px Nunito;color:var(--gold)}
+.stat small{display:block;font:700 10px Nunito;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.btn{width:100%;max-width:360px;min-height:54px;border:0;border-radius:var(--r);cursor:pointer;
+  font:800 16px Nunito;transition:transform .12s ease,opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn-main{background:linear-gradient(100deg,var(--pink),var(--gold) 60%,var(--purple));color:#2a0016;
+  box-shadow:0 14px 32px rgba(255,111,174,.32)}
+.btn-ghost{background:var(--glass);color:var(--ink);border:1px solid var(--line-2,var(--line))}
+.hud{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;z-index:3;
+  display:none;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.hud.on{display:flex}
+.hud-box{background:rgba(22,7,31,.72);border:1px solid var(--line);border-radius:14px;
+  padding:8px 12px;font:800 12px Nunito;backdrop-filter:blur(8px)}
+.hud-box span{color:var(--gold)}
+.hud-hint{background:rgba(22,7,31,.65);border-radius:99px;padding:8px 12px;
+  font:700 11px Nunito;color:var(--muted)}
+#fallBtn{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 28px);
+  transform:translateX(-50%);z-index:5;display:none}
+#fallBtn.on{display:block}
+.photos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.photos img{width:100%;height:130px;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
+.memory-text{font-family:Caveat,cursive;font-size:24px;font-weight:700;line-height:1.35;
+  color:#4a2b3a;background:linear-gradient(160deg,#fff8f2,#f9e6dc);border-radius:16px;
+  padding:16px;text-align:center;min-height:70px;white-space:pre-wrap;word-break:break-word}
+.chest-art{font-size:64px;text-align:center;line-height:1;margin:4px 0;
+  animation:chestPop .7s cubic-bezier(.2,1.4,.4,1)}
+@keyframes chestPop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);
+  transform:translate(-50%,10px);z-index:9;padding:11px 16px;border-radius:12px;
+  font:700 13px Nunito;background:linear-gradient(100deg,var(--gold),var(--pink));color:#2a0016;
+  opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="hud" id="hud">
+  <div class="hud-box">💪 <span id="hMoves">0</span> harakat · ⛔ <span id="hObs">0</span> · ⏱ <span id="hTime">00:00</span></div>
+  <div class="hud-hint">Bosing / ushlab turing — sakraydi</div>
+</div>
+<button class="btn btn-main" id="fallBtn">💪 Turib, davom etaman</button>
+
+<!-- 1. BOSHLANG'ICH: YUBORUVCHI STATISTIKASI -->
+<div class="screen on" id="sIntro">
+  <div class="card">
+    <h1>💌 Yurak yo'li</h1>
+    <p id="introText">Senga erishishni istagan inson bu yo'lda harakat qildi.</p>
+    <div class="stats" id="introStats">
+      <div class="stat"><b id="sMoves">0</b><small>harakat</small></div>
+      <div class="stat"><b id="sObs">0</b><small>to'siq</small></div>
+      <div class="stat"><b id="sTime">00:00</b><small>vaqt</small></div>
+    </div>
+    <p class="sub" id="introNote">Siz ham shunday harakat qiling — to'xtamang ❤️</p>
+  </div>
+  <button class="btn btn-main" id="startBtn">▶️ Boshlash</button>
+</div>
+
+<!-- 2. SANDIQ: XOTIRA VA RASMLAR -->
+<div class="screen" id="sChest">
+  <div class="card">
+    <div class="chest-art">🎁</div>
+    <h2>Nihoyat yetib keldingiz!</h2>
+    <p class="sub">Sizga bir sandiq bor — uni oching 💞</p>
+    <div class="memory-text" id="chestText"></div>
+    <div class="photos" id="chestPhotos"></div>
+  </div>
+  <button class="btn btn-main" id="toFinishBtn">💌 Davom etish</button>
+</div>
+
+<!-- 3. YAKUN: YARASHISH TAKLIFI -->
+<div class="screen" id="sFinish">
+  <div class="card">
+    <h1>💞 Ikkalangiz ham kam harakat qilmadingiz</h1>
+    <p>Shuncha harakatdan keyin ham bir-biringiz yarashmasangiz, butun bir jamoamiz bundan xafa bo'lamiz. Iltimos, yarashinglar 🕊️</p>
+    <p class="sub" id="finishStats"></p>
+  </div>
+  <button class="btn btn-main" id="reconcileBtn">❤️ Yarashaman</button>
+  <button class="btn btn-ghost" id="closeBtn">Yopish</button>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+const Q = new URLSearchParams(location.search);
+const LID = Number(Q.get('l') || 0);
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const $ = (id) => document.getElementById(id);
+const show = (id) => ['sIntro','sChest','sFinish'].forEach(x => $(x).classList.toggle('on', x === id));
+const fmt = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function toast(t) {
+  const e = $('toast'); e.textContent = t; e.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => e.classList.remove('on'), 2600);
+}
+async function api(action, extra) {
+  if (!tg || !tg.initData) return { ok: false, err: 'no_init' };
+  const r = await fetch('/api/app', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ init: tg.initData, action, l: LID }, extra || {})) });
+  try { return await r.json(); } catch (e) { return { ok: false }; }
+}
+
+let MEM = { memory: '', photoUrls: [], senderStats: null };
+const S = { moves: 0, obstacles: 0, falls: 0, secs: 0, run: false, done: false,
+            x: 110, y: 0, vy: 0, ground: 0, dist: 0, goal: 1200,
+            obs: [], clouds: [], t: 0, paused: false, chimes: true };
+let lastTs = 0, raf = 0;
+
+function chime(freq, dur) {
+  if (!S.chimes) return;
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    const ac = chime._ac || (chime._ac = new C());
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(.07, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+  } catch (e) { /* jim */ }
+}
+
+/* ====================== TASVIR (CANVAS 2D) ====================== */
+const cv = $('game'), cx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  S.ground = H * 0.76;
+  if (S.y <= 0) S.y = S.ground;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function roundRect(x, y, w, h, r) {
+  cx.beginPath(); cx.roundRect(x, y, w, h, r); cx.fill();
+}
+function sky() {
+  const g = cx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#2b0e3a'); g.addColorStop(.45, '#7a2a63');
+  g.addColorStop(.78, '#e07a8c'); g.addColorStop(1, '#f6c48f');
+  cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+  /* quyosh */
+  cx.fillStyle = 'rgba(255,232,175,.75)';
+  cx.beginPath(); cx.arc(W * .76, H * .36, Math.min(W, H) * .11, 0, Math.PI * 2); cx.fill();
+  /* uzoq tepaliklar (parallaks) */
+  const off = (S.dist * .18) % 260;
+  cx.fillStyle = 'rgba(80,26,72,.45)';
+  for (let i = -1; i < 5; i++) {
+    const x = i * 260 - off;
+    cx.beginPath(); cx.moveTo(x, S.ground);
+    cx.quadraticCurveTo(x + 130, S.ground - 120, x + 260, S.ground); cx.fill();
+  }
+  /* yo'l */
+  cx.fillStyle = 'rgba(52,14,48,.82)'; cx.fillRect(0, S.ground, W, H - S.ground);
+  cx.strokeStyle = 'rgba(255,214,160,.28)'; cx.lineWidth = 2;
+  cx.beginPath(); cx.moveTo(0, S.ground); cx.lineTo(W, S.ground); cx.stroke();
+  /* yurak zarralari */
+  cx.fillStyle = 'rgba(255,190,215,.55)';
+  for (let i = 0; i < 14; i++) {
+    const px = ((i * 97 - S.dist * (.25 + (i % 3) * .1)) % (W + 60) + W + 60) % (W + 60) - 30;
+    const py = ((i * 71 + S.t * 12) % (S.ground - 20));
+    cx.font = (10 + (i % 3) * 4) + 'px Nunito'; cx.fillText('💗', px, py);
+  }
+}
+/* Sevishgan juftlik personaji (o'zimiz chizgan, litsenziyasiz) */
+function person(x, y, isGirl, fallen, walk) {
+  cx.save(); cx.translate(x, y);
+  if (fallen) cx.rotate(-1.1);
+  const bob = Math.sin(walk) * 2.5;
+  /* oyoqlar */
+  cx.strokeStyle = isGirl ? '#5b2b6b' : '#2c3d7a'; cx.lineWidth = 7; cx.lineCap = 'round';
+  const sw = Math.sin(walk) * 8;
+  cx.beginPath(); cx.moveTo(-5, -22); cx.lineTo(-7 - sw, -2); cx.stroke();
+  cx.beginPath(); cx.moveTo(5, -22); cx.lineTo(7 + sw, -2); cx.stroke();
+  /* ko'ylak / tanasi */
+  cx.fillStyle = isGirl ? '#ff7aa8' : '#6d8dff';
+  roundRect(-15, -56 + bob, 30, 36, 12);
+  /* qo'llar */
+  cx.strokeStyle = '#ffdcc4'; cx.lineWidth = 6;
+  cx.beginPath(); cx.moveTo(-13, -48 + bob); cx.lineTo(-22, -36 + bob - sw * .4); cx.stroke();
+  cx.beginPath(); cx.moveTo(13, -48 + bob); cx.lineTo(22, -36 + bob + sw * .4); cx.stroke();
+  /* bosh */
+  cx.fillStyle = '#ffe0c8';
+  cx.beginPath(); cx.arc(0, -69 + bob, 17, 0, Math.PI * 2); cx.fill();
+  /* soch */
+  cx.fillStyle = isGirl ? '#3a1638' : '#2a1a30';
+  cx.beginPath(); cx.arc(0, -73 + bob, 17.5, Math.PI * 1.02, Math.PI * 1.98); cx.fill();
+  if (isGirl) {
+    cx.beginPath(); cx.ellipse(-16, -60 + bob, 5, 12, -.2, 0, Math.PI * 2); cx.fill();
+    cx.beginPath(); cx.ellipse(16, -60 + bob, 5, 12, .2, 0, Math.PI * 2); cx.fill();
+  }
+  /* ko'z va tabassum */
+  cx.fillStyle = '#3a1d2e';
+  cx.beginPath(); cx.arc(-6, -68 + bob, 2.2, 0, Math.PI * 2); cx.fill();
+  cx.beginPath(); cx.arc(6, -68 + bob, 2.2, 0, Math.PI * 2); cx.fill();
+  cx.strokeStyle = '#a83b5e'; cx.lineWidth = 2;
+  cx.beginPath();
+  if (fallen) cx.arc(0, -60 + bob, 4, Math.PI * 1.15, Math.PI * 1.85);
+  else cx.arc(0, -63 + bob, 5, .15, Math.PI - .15);
+  cx.stroke();
+  cx.fillStyle = 'rgba(255,110,150,.45)';
+  cx.beginPath(); cx.arc(-11, -63 + bob, 3, 0, Math.PI * 2); cx.fill();
+  cx.beginPath(); cx.arc(11, -63 + bob, 3, 0, Math.PI * 2); cx.fill();
+  cx.restore();
+}
+function obstacle(o) {
+  cx.save(); cx.translate(o.x, S.ground);
+  const labels = { cloud: 'Tushunmovchilik', thorn: "O'jarlik", wall: 'Shubha', fog: "Sog'inch" };
+  if (o.kind === 'cloud') {
+    cx.fillStyle = 'rgba(225,215,240,.92)';
+    cx.beginPath(); cx.arc(0, -38, 24, 0, Math.PI * 2);
+    cx.arc(-22, -32, 17, 0, Math.PI * 2); cx.arc(22, -32, 17, 0, Math.PI * 2); cx.fill();
+    cx.fillStyle = '#5b3a66'; cx.font = '800 10px Nunito'; cx.textAlign = 'center';
+    cx.fillText('☁', 0, -34);
+  } else if (o.kind === 'thorn') {
+    cx.fillStyle = '#8b2a4a';
+    cx.beginPath(); cx.moveTo(-20, 0); cx.lineTo(0, -48); cx.lineTo(20, 0); cx.closePath(); cx.fill();
+    cx.fillStyle = '#ffbdd0'; cx.font = '800 11px Nunito'; cx.textAlign = 'center';
+    cx.fillText('🌵', 0, -10);
+  } else if (o.kind === 'wall') {
+    cx.fillStyle = 'rgba(88,52,110,.95)'; roundRect(-19, -58, 38, 58, 8);
+    cx.fillStyle = '#ffd9a8'; cx.font = '800 15px Nunito'; cx.textAlign = 'center';
+    cx.fillText('🧱', 0, -24);
+  } else {
+    const g = cx.createLinearGradient(0, -90, 0, 0);
+    g.addColorStop(0, 'rgba(210,220,240,.05)'); g.addColorStop(1, 'rgba(210,220,240,.65)');
+    cx.fillStyle = g; roundRect(-26, -90, 52, 90, 12);
+    cx.fillStyle = '#fff'; cx.font = '800 14px Nunito'; cx.textAlign = 'center';
+    cx.fillText('🌫', 0, -42);
+  }
+  if (o.hit) {
+    cx.fillStyle = 'rgba(255,255,255,.85)'; cx.font = '700 10px Nunito'; cx.textAlign = 'center';
+    cx.fillText(labels[o.kind], 0, -104);
+  }
+  cx.restore();
+}
+function spawn() {
+  const kinds = ['cloud', 'thorn', 'wall', 'fog'];
+  S.obs.push({ x: W + 60, kind: kinds[Math.floor(Math.random() * kinds.length)],
+               passed: false, hit: false, h: 46 });
+}
+function jump() {
+  if (!S.run || S.paused || S.done) return;
+  if (S.y >= S.ground - 2 || S.vy > -60) {
+    S.vy = -520; S.moves++; chime(520, .12);
+  }
+}
+cv.addEventListener('pointerdown', (e) => { e.preventDefault(); jump(); });
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); jump(); }
+});
+$('fallBtn').onclick = () => { $('fallBtn').classList.remove('on'); S.paused = false; lastTs = performance.now(); };
+
+function loop(ts) {
+  raf = requestAnimationFrame(loop);
+  const dt = Math.min(.05, (ts - (lastTs || ts)) / 1000);
+  lastTs = ts;
+  if (!S.run || S.paused || S.done) { sky(); renderScene(); return; }
+  S.t += dt; S.secs += dt;
+  S.vy += 1450 * dt; S.y += S.vy * dt;
+  if (S.y >= S.ground) { S.y = S.ground; S.vy = 0; }
+  const speed = 155 + Math.min(95, S.dist / 16);
+  S.dist += speed * dt;
+  if (!S.obs.length || S.obs[S.obs.length - 1].x < W - 230) spawn();
+  for (const o of S.obs) {
+    o.x -= speed * dt;
+    if (!o.hit && o.x < S.x + 18 && o.x > S.x - 18 && S.y > S.ground - 52) {
+      o.hit = true; S.falls++; S.paused = true; $('fallBtn').classList.add('on');
+      chime(190, .3); break;
+    }
+    if (!o.passed && o.x < S.x - 35) {
+      o.passed = true; S.obstacles++; S.moves++; chime(700, .1);
+    }
+  }
+  S.obs = S.obs.filter(o => o.x > -80);
+  if (S.dist >= S.goal) win();
+  sky(); renderScene();
+}
+function renderScene() {
+  for (const o of S.obs) obstacle(o);
+  const fallen = S.paused;
+  person(S.x, S.y, false, fallen, S.t * 11);
+  /* oxirida kutib turgan sevgili */
+  if (S.dist > S.goal - 420) {
+    person(W - 72, S.ground, true, false, 0);
+    cx.fillStyle = '#ff7aa8'; cx.font = '22px Nunito'; cx.textAlign = 'center';
+    cx.fillText('💗', W - 72, S.ground - 108 + Math.sin(S.t * 3) * 4);
+  }
+  $('hMoves').textContent = S.moves;
+  $('hObs').textContent = S.obstacles;
+  $('hTime').textContent = fmt(S.secs);
+}
+function win() {
+  S.done = true; S.run = false; $('hud').classList.remove('on'); $('fallBtn').classList.remove('on');
+  chime(880, .35);
+  api('game_result', { moves: S.moves, obstacles: S.obstacles,
+                       secs: Math.round(S.secs), falls: S.falls, won: true });
+  const dtxt = MEM.memory || 'Birga o‘tgan eng chiroyli lahzalarimiz 💌';
+  const el = $('chestText'); el.textContent = '';
+  let i = 0;
+  const type = () => { if (i < dtxt.length) { el.textContent += dtxt[i++]; setTimeout(type, 22); } };
+  type();
+  const box = $('chestPhotos'); box.innerHTML = '';
+  (MEM.photoUrls || []).forEach(u => {
+    const im = document.createElement('img'); im.src = u; im.alt = 'Bizning xotira';
+    box.appendChild(im);
+  });
+  show('sChest');
+}
+
+/* ====================== BOSHLASH / TUGMALAR ====================== */
+$('startBtn').onclick = () => {
+  show(null); $('hud').classList.add('on');
+  S.run = true; S.paused = false; S.done = false;
+  S.dist = 0; S.secs = 0; S.moves = 0; S.obstacles = 0; S.falls = 0;
+  S.obs = []; S.y = S.ground; S.vy = 0; lastTs = performance.now();
+};
+$('toFinishBtn').onclick = () => {
+  $('finishStats').textContent = '💪 ' + S.moves + ' harakat · ⛔ ' + S.obstacles +
+    ' to\'siq · 🤸 ' + S.falls + ' yiqilish · ⏱ ' + fmt(S.secs);
+  show('sFinish');
+};
+$('reconcileBtn').onclick = async () => {
+  $('reconcileBtn').disabled = true;
+  const r = await api('reconcile');
+  $('reconcileBtn').disabled = false;
+  if (r.ok) toast('💌 Juftingizga xabar yuborildi: taklifingiz qabul qilindi!');
+  else toast('Xatolik yuz berdi', true);
+};
+$('closeBtn').onclick = () => { if (tg) tg.close(); else history.back(); };
+
+(async function init() {
+  const r = await api('memory_start');
+  if (r.ok) MEM = r;
+  const st = MEM.senderStats || { moves: 12, obstacles: 5, secs: 58 };
+  $('sMoves').textContent = st.moves;
+  $('sObs').textContent = st.obstacles;
+  $('sTime').textContent = fmt(st.secs);
+  $('introText').textContent = 'Senga erishishni istagan inson bu yo‘lda ' +
+    st.moves + ' marta harakat qildi, ' + st.obstacles + ' ta to‘siqdan o‘tdi va ' +
+    fmt(st.secs) + ' vaqt sarfladi.';
+  if (MEM.memory) $('introNote').textContent =
+    'Oxirida sizni kutayotgan xotira va rasmlar bor. Sen ham shunday harakat qil — to‘xtama ❤️';
+  raf = requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
