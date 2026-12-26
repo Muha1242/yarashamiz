@@ -52,6 +52,17 @@ def app_url():
 
 URL = app_url()
 ADMIN_ID = os.environ.get("ADMIN_ID", "")
+CHANNEL_ID = os.environ.get("CHANNEL_ID", "-1004445412938")
+
+
+async def send_channel(text: str):
+    """Kanalga xabar yuborish (haftalik post / texnik xabar)."""
+    if not CHANNEL_ID:
+        return
+    try:
+        await bot.send_message(CHANNEL_ID, text)
+    except Exception:  # noqa: BLE001
+        pass
 _ME = {"username": ""}          # bot username kesh
 DAILY_LIMIT = int(os.environ.get("LETTER_DAILY_LIMIT", "3"))
 # Telegram Stars narxlari (muhit orqali sozlanadi)
@@ -771,9 +782,29 @@ class W(StatesGroup):
 
 # ============================= HANDLERLAR ===============================
 @dp.message(CommandStart())
+async def check_subscribed(u: int) -> bool:
+    """Foydalanuvchi majburiy kanalga a'zo bo'lganmi?"""
+    if not CHANNEL_ID:
+        return True
+    try:
+        member = await bot.get_chat_member(CHANNEL_ID, u)
+        return member.status in ("member", "administrator", "creator", "restricted")
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def start(m: Message, command: CommandObject, state: FSMContext):
     await state.clear()
     st.set_name(m.from_user.id, getattr(m.from_user, "first_name", "") or "")
+    if CHANNEL_ID and not await check_subscribed(m.from_user.id):
+        kb = IM(inline_keyboard=[
+            [IB(text="📢 Kanalga obuna bo'lish", url=f"https://t.me/c/{CHANNEL_ID[4:]}")],
+            [IB(text="✅ Tekshirish", callback_data="check_sub")],
+        ])
+        return await m.answer(
+            "👋 Salom! Ilovadan foydalanish uchun oldin kanalimizga obuna bo'ling.\n"
+            "Obuna bo'lgandan so'ng «✅ Tekshirish» tugmasini bosing.",
+            reply_markup=kb)
     arg = command.args or ""
 
     if arg.startswith("l_"):
@@ -866,6 +897,24 @@ async def start(m: Message, command: CommandObject, state: FSMContext):
             pass
     await m.answer(WELCOME if URL else WELCOME_NO_APP,
                    reply_markup=main_kb() or menu_kb(m.from_user.id))
+
+
+@dp.callback_query(F.data == "check_sub")
+async def check_sub_cb(cq: CallbackQuery):
+    if await check_subscribed(cq.from_user.id):
+        try:
+            await cq.message.delete()
+        except Exception:  # noqa: BLE001
+            pass
+        await cq.message.answer(
+            "✅ Obuna tasdiqlandi! Endi <b>📱 Ilovani ochish</b> tugmasini bosing "
+            "yoki /start buyrug'ini qaytadan yuboring.",
+            reply_markup=main_kb() or menu_kb(cq.from_user.id))
+    else:
+        await cq.answer(
+            "Hali obuna bo'lmagansiz. Avval kanalga kirishingiz kerak.",
+            show_alert=True)
+    await cq.answer()
 
 
 @dp.message(F.web_app_data)

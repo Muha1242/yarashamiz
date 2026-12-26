@@ -57,6 +57,15 @@ async def fake_send(chat_id, text, **kw):
 core.bot.send_message = fake_send
 
 
+# Test muhitida majburiy obuna tekshiruvini o'tkazish (haqiqiy kanalga
+# a'zo bo'lmaslik uchun)
+async def _fake_check_subscribed(u):
+    return True
+
+
+core.check_subscribed = _fake_check_subscribed
+
+
 async def _fake_get_me():
     return types.SimpleNamespace(username="testbot")
 
@@ -1928,6 +1937,16 @@ check("museum.html: muzey interfeysi",
 check("museum.html: public nusxasi sinxron",
       os.path.isfile(_mus_pub)
       and open(_mus_pub, encoding="utf-8").read() == _museum_now)
+
+# --------- 47. KANAL / MAJBURIY OBUNA -----------------------------
+_bot_src_full = open(os.path.join(ROOT, "bot.py"), encoding="utf-8").read()
+_check_src_full = open(os.path.join(ROOT, "api/check.py"), encoding="utf-8").read()
+check("kanal: CHANNEL_ID konstanti bor", "CHANNEL_ID = os.environ.get" in _bot_src_full)
+check("kanal: check_subscribed funksiya bor", "async def check_subscribed" in _bot_src_full)
+check("kanal: check_sub callback bor", 'F.data == "check_sub"' in _bot_src_full)
+check("kanal: send_channel funksiya bor", "async def send_channel" in _bot_src_full)
+check("check.py: send_channel_telegram bor", "def send_channel_telegram" in _check_src_full)
+check("check.py: CHANNEL_ID diagnosticida", '"CHANNEL_ID"' in _check_src_full)
 
 print()
 if FAILS:

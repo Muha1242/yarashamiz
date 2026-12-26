@@ -3,11 +3,21 @@
 Ochish:  https://<loyiha>.vercel.app/api/check
 Hech qanday maxfiy qiymat ko'rsatilmaydi - faqat bor/yo'q.
 """
+import html as _html
 import json
 import os
+import datetime as _dt
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler
+
+
+def _html_escape(s):
+    return _html.escape(str(s))
+
+
+def _now_str():
+    return _dt.datetime.now().strftime("%d.%m.%Y %H:%M")
 
 
 def _key_ok(path: str) -> bool:
@@ -17,6 +27,24 @@ def _key_ok(path: str) -> bool:
         return True
     q = urllib.parse.parse_qs(urllib.parse.urlsplit(path or "").query)
     return (q.get("s") or [""])[0] == expected
+
+
+def send_channel_telegram(text: str):
+    """Texnik xabarni kanalga yuborish (CHANNEL_ID bo'lsa). Sinxron."""
+    token = os.environ.get("BOT_TOKEN", "")
+    channel = os.environ.get("CHANNEL_ID", "")
+    if not token or not channel:
+        return
+    try:
+        url = "https://api.telegram.org/bot" + token + "/sendMessage"
+        data = urllib.parse.urlencode(
+            {"chat_id": channel, "text": text, "parse_mode": "HTML"}
+        ).encode()
+        req = urllib.request.Request(url, data=data, method="POST")
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            resp.read()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 class handler(BaseHTTPRequestHandler):
@@ -162,7 +190,20 @@ class handler(BaseHTTPRequestHandler):
             import redis as _r4
             rc4 = _r4.from_url(os.environ.get("REDIS_URL") or "",
                                socket_timeout=3, decode_responses=True)
-            info["monitoring"]["err_count"] = int(rc4.get("ybot:errcount") or 0)
+            err_count = int(rc4.get("ybot:errcount") or 0)
+            info["monitoring"]["err_count"] = err_count
+            last_err = rc4.get("ybot:lasterror") or ""
+            # Texnik xatolik yuz berganida kanalga xabar (spammaslik: 1 soatda 1 marta)
+            if err_count > 0 and last_err:
+                notified = rc4.get("ybot:channel_notified")
+                if notified != str(err_count):
+                    send_channel_telegram(
+                        "⚠️ <b>Yarashamiz botda texnik xatolik!</b>\n"
+                        f"Xatolar soni: <b>{err_count}</b>\n"
+                        f"Oxirgi xato: <code>{html_escape(last_err)[:300]}</code>\n"
+                        f"Vaqti: <i>{_now_str()}</i>"
+                    )
+                    rc4.set("ybot:channel_notified", str(err_count), ex=3600)
         except Exception:  # noqa: BLE001
             pass
 
