@@ -1213,3 +1213,62 @@ def set_reconciled(lid):
 
 def is_reconciled(lid):
     return bool(r.get(f"reconciled:{lid}"))
+
+
+# ---------------- MUZEY (foydalanuvchi xos xotira arxivi) ----------------
+MUSEUM_MAX_ITEMS = 300
+
+
+def museum_add(u, text, photo_file_id, room, letter_id=None, ts=None):
+    """Foydalanuvchi muzeyiga xotira qo'shadi. Faqat egasi ko'ra oladi."""
+    mid = r.incr("seq:museum")
+    item = {
+        "id": mid, "uid": int(u),
+        "text": str(text or "")[:300],
+        "photo": str(photo_file_id or "")[:128],
+        "room": str(room or "Bosh xona")[:40],
+        "letter_id": int(letter_id) if letter_id else 0,
+        "ts": int(ts or time.time()),
+    }
+    r.rpush(f"mus:{u}", json.dumps(item))
+    r.ltrim(f"mus:{u}", -MUSEUM_MAX_ITEMS, -1)
+    return item
+
+
+def museum_list(u):
+    """Foydalanuvchi muzeyidagi barcha xotiralar (yangi -> eski). Faqat egasi."""
+    out = []
+    for raw in r.lrange(f"mus:{u}", 0, -1):
+        try:
+            d = json.loads(raw)
+        except Exception:
+            continue
+        if isinstance(d, dict) and d.get("uid") == int(u):
+            out.append(d)
+    out.sort(key=lambda x: x.get("ts", 0), reverse=True)
+    return out
+
+
+def museum_get(u, mid):
+    """Bitta xotirani olish (faqat egasi, else None)."""
+    for raw in r.lrange(f"mus:{u}", 0, -1):
+        try:
+            d = json.loads(raw)
+        except Exception:
+            continue
+        if isinstance(d, dict) and int(d.get("id", -1)) == int(mid) and d.get("uid") == int(u):
+            return d
+    return None
+
+
+def museum_remove(u, mid):
+    """Foydalanuvchi o'zinga xos xotirani o'chiradi."""
+    for i, raw in enumerate(r.lrange(f"mus:{u}", 0, -1)):
+        try:
+            d = json.loads(raw)
+        except Exception:
+            continue
+        if isinstance(d, dict) and int(d.get("id", -1)) == int(mid) and d.get("uid") == int(u):
+            r.lrem(f"mus:{u}", 1, raw)
+            return True
+    return False

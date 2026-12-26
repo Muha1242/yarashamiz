@@ -83,14 +83,15 @@ def verify(init_data: str):
     return verify_ex(init_data)[0]
 
 
-def photo_url(lid, idx, ttl=3600):
-    """Imzolangan rasm havolasi (/api/photo) — BOT_TOKEN mijozga chiqmaydi."""
+def photo_url(item_id, uid, idx=0, ttl=3600, kind="mus"):
+    """Imzolangan rasm havolasi (/api/photo) — BOT_TOKEN mijozga chiqmaydi.
+    Faqat rasm egasi (uid) ochishi mumkin, imza serverda tekshiriladi."""
     exp = int(time.time()) + ttl
-    msg = f"{int(lid)}:{int(idx)}:{exp}".encode()
+    msg = f"{kind}:{int(item_id)}:{int(uid)}:{int(idx)}:{exp}".encode()
     mac = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256)
     mac.update(msg)
-    return (f"/api/photo?l={int(lid)}&i={int(idx)}&e={exp}"
-            f"&sig={mac.hexdigest()}")
+    return (f"/api/photo?{kind}=1&id={int(item_id)}&u={int(uid)}&i={int(idx)}"
+            f"&e={exp}&sig={mac.hexdigest()}")
 
 
 def _me(u, usr):
@@ -292,7 +293,7 @@ def _letter(u, d):
         "media": L.get("media", ""), "mediaTitle": L.get("media_title", ""),
         "stamp": L.get("stamp", ""), "seal": L.get("seal", ""),
         "memory": L.get("memory", ""), "photos": L.get("photos", []),
-        "photoUrls": [photo_url(L["id"], i)
+        "photoUrls": [photo_url(L["id"], u, i, kind="let")
                       for i in range(len(L.get("photos", [])))],
         "hasMemory": bool(L.get("memory") or L.get("photos")),
         "changesLeft": max(0, st.THEME_LIMIT - int(L.get("thn") or 0)),
@@ -756,7 +757,8 @@ def _mem_letter(u, d):
         return {"ok": False, "err": "not_yours"}
     return {"ok": True, "id": lid, "mine": L["sender"] == u,
             "memory": L.get("memory", ""), "photos": L.get("photos", []),
-            "photoUrls": [photo_url(lid, i) for i in range(len(L.get("photos", [])))],
+            "photoUrls": [photo_url(lid, u, i, kind="let")
+                          for i in range(len(L.get("photos", [])))],
             "senderStats": st.game_stats(lid, L["sender"]),
             "receiverStats": st.game_stats(lid, u),
             "decision": st.memory_get_decision(lid, u),
@@ -872,6 +874,52 @@ def _upload_photo(u, d):
     return {"ok": True, "file_id": msg.file_id}
 
 
+def _museum_list(u, d):
+    """Foydalanuvchi muzeyidagi barcha xotiralar (faqat egasi)."""
+    import store as st
+    items = st.museum_list(u)
+    for it in items:
+        it["photoUrl"] = photo_url(it["id"], u, kind="mus")
+    return {"ok": True, "items": items}
+
+
+def _museum_add(u, d):
+    """Muzeyga yangi xotira qo'shish (rasm file_id bilan)."""
+    import store as st
+    text = str(d.get("text") or "")[:300]
+    room = str(d.get("room") or "Bosh xona")[:40]
+    fid = str(d.get("photo") or "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{10,128}", fid):
+        return {"ok": False, "err": "bad_photo"}
+    item = st.museum_add(u, text, fid, room)
+    item["photoUrl"] = photo_url(item["id"], u, kind="mus")
+    return {"ok": True, "item": item}
+
+
+def _museum_photo(u, d):
+    """Imzolangan rasm havolasi qaytaradi (faqat egasi uchun)."""
+    import store as st
+    try:
+        mid = int(d.get("id") or 0)
+    except (TypeError, ValueError):
+        return {"ok": False, "err": "bad_id"}
+    item = st.museum_get(u, mid)
+    if not item:
+        return {"ok": False, "err": "not_found"}
+    return {"ok": True, "id": mid, "photoUrl": photo_url(item["id"], u, kind="mus")}
+
+
+def _museum_remove(u, d):
+    """Foydalanuvchi o'z xotirarini o'chiradi."""
+    import store as st
+    try:
+        mid = int(d.get("id") or 0)
+    except (TypeError, ValueError):
+        return {"ok": False, "err": "bad_id"}
+    ok = st.museum_remove(u, mid)
+    return {"ok": ok, "removed": ok}
+
+
 ACTIONS = {"me": lambda u, usr, d: _me(u, usr),
            "library": lambda u, usr, d: _library(u),
            "letter_seen": lambda u, usr, d: _letter_seen(u, d),
@@ -896,7 +944,11 @@ ACTIONS = {"me": lambda u, usr, d: _me(u, usr),
            "memory_decision": lambda u, usr, d: _mem_decision(u, d),
            "game_result": lambda u, usr, d: _game_result(u, d),
            "reconcile": lambda u, usr, d: _reconcile(u, d),
-           "upload_photo": lambda u, usr, d: _upload_photo(u, d)}
+           "upload_photo": lambda u, usr, d: _upload_photo(u, d),
+           "museum_list": lambda u, usr, d: _museum_list(u, d),
+           "museum_add": lambda u, usr, d: _museum_add(u, d),
+           "museum_photo": lambda u, usr, d: _museum_photo(u, d),
+           "museum_remove": lambda u, usr, d: _museum_remove(u, d)}
 
 
 class handler(BaseHTTPRequestHandler):

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#16071f">
+<title>Yarashamiz — Xotira muzeyi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#16071f;--pink:#ff7aa8;--gold:#f7c98b;--purple:#a06bff;
+  --ink:#fff6fa;--muted:rgba(255,246,250,.72);--glass:rgba(255,255,255,.08);
+  --line:rgba(255,255,255,.18);--r:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:Nunito,system-ui,sans-serif;user-select:none}
+#museum{position:fixed;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;z-index:4;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;padding:18px calc(env(safe-area-inset-bottom)+24px);
+  overflow-y:auto;background:linear-gradient(180deg,rgba(22,7,31,.55),rgba(22,7,31,.9))}
+.screen.on{display:flex}
+.card{width:100%;max-width:400px;background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.05));
+  border:1px solid var(--line);border-radius:var(--r);padding:16px;
+  box-shadow:0 18px 44px rgba(0,0,0,.35);backdrop-filter:blur(12px)}
+h1{margin:0 0 8px;font:800 22px Nunito;color:#ffd9a8;text-align:center}
+h2{margin:0 0 6px;font:800 18px Nunito;color:var(--gold);text-align:center}
+p{margin:0 0 10px;font:600 14px Nunito;line-height:1.5;color:var(--ink);text-align:center}
+.sub{color:var(--muted);font-size:12.5px}
+.btn{width:100%;max-width:340px;min-height:52px;border:0;border-radius:var(--r);cursor:pointer;
+  font:800 15px Nunito;transition:transform .12s ease,opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn-main{background:linear-gradient(100deg,var(--pink),var(--gold) 60%,var(--purple));color:#2a0016;
+  box-shadow:0 14px 32px rgba(255,111,174,.32)}
+.btn-ghost{background:var(--glass);color:var(--ink);border:1px solid var(--line)}
+.hud{position:fixed;top:calc(env(safe-area-inset-top)+12px);left:12px;right:12px;z-index:3;
+  display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.hud.on{display:flex}
+.hud-box{background:rgba(22,7,31,.72);border:1px solid var(--line);border-radius:14px;
+  padding:8px 12px;font:800 12px Nunito;backdrop-filter:blur(8px)}
+.hud-box span{color:var(--gold)}
+/* muzey sahifi */
+.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;max-width:400px}
+.room{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:16px;
+  overflow:hidden;cursor:pointer;transition:transform .18s,box-shadow .2s}
+.room:active{transform:scale(.97)}
+.room .door{height:90px;background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.05));
+  border-bottom:1px solid var(--line);position:relative}
+.room .door .knob{position:absolute;right:14px;top:50%;transform:translateY(-50%);
+  width:20px;height:20px;background:var(--gold);border-radius:50%;box-shadow:0 0 10px var(--gold)}
+.room .label{padding:8px 10px;font:700 13px Nunito;text-align:center;color:var(--ink)}
+.room .count{font:700 11px Nunito;color:var(--muted);text-align:center;margin-top:2px}
+.photo-modal{position:fixed;inset:0;z-index:12;display:none;align-items:center;
+  justify-content:center;background:rgba(0,0,0,.85)}
+.photo-modal.on{display:flex}
+.photo-modal img{max-width:92vw;max-height:75vh;border-radius:14px;border:2px solid rgba(255,255,255,.3)}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom)+96px);
+  transform:translate(-50%,10px);z-index:9;padding:11px 16px;border-radius:12px;
+  font:700 13px Nunito;background:linear-gradient(100deg,var(--gold),var(--pink));color:#2a0016;
+  opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important}}
+/* yurayotgan pingvin (Canvas ustiga joylanadi) */
+#penguin{position:fixed;bottom:calc(env(safe-area-inset-bottom)+90px);left:50%;transform:translateX(-50%);
+  z-index:2;width:90px;height:90px;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="museum"></canvas>
+<div id="penguin" aria-hidden="true">🐧</div>
+
+<div class="hud" id="hud">
+  <div class="hud-box">📖 <span id="hCount">0</span> xotira</div>
+  <div class="hud-hint">Xonaga kirishingiz uchun eshiga bosing</div>
+</div>
+
+<!-- 1. MUZEY BO'LIMI (xonalar) -->
+<div class="screen on" id="sHall">
+  <div class="card">
+    <h1>🏛 Xotira muzeyi</h1>
+    <p>Shu yerda sizning birga o'tgan xotiralar saqlanadi. Faqat siz ko'ra olasiz, hech kimga yuborilmaydi.</p>
+    <p class="sub" id="hallDesc"></p>
+    <div class="gallery" id="gallery"></div>
+    <p class="sub" id="emptyHint"></p>
+  </div>
+  <button class="btn btn-main" id="addBtn">✨ Yangi xotira qo'shish</button>
+  <button class="btn btn-ghost" id="closeHallBtn">✖️ Yopish</button>
+</div>
+
+<!-- 2. XONA ICHIDA (rasmlar) -->
+<div class="screen" id="sRoom">
+  <div class="card">
+    <h2 id="roomTitle">Xona</h2>
+    <p id="roomDesc"></p>
+    <div class="gallery" id="roomGallery"></div>
+  </div>
+  <button class="btn btn-ghost" id="backHallBtn">⬅️ Orqaga</button>
+</div>
+
+<!-- 3. RASM KATTLASHTIRILGANDA -->
+<div class="photo-modal" id="photoModal">
+  <img id="photoImg" src="" alt="xotira">
+  <button class="btn btn-ghost" id="closePhotoBtn" style="max-width:240px;margin-top:12px">Yopish</button>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+const Q = new URLSearchParams(location.search);
+const LID = Number(Q.get('l') || 0);
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const $ = (id) => document.getElementById(id);
+const show = (id) => ['sHall','sRoom'].forEach(x => $(x).classList.toggle('on', x === id));
+const fmtDate = (ts) => {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  return d.toLocaleDateString('uz-UZ', { year:'numeric', month:'long', day:'numeric' });
+};
+function toast(t) {
+  const e = $('toast'); e.textContent = t; e.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => e.classList.remove('on'), 2400);
+}
+async function api(action, extra) {
+  if (!tg || !tg.initData) return { ok: false, err: 'no_init' };
+  const r = await fetch('/api/app', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ init: tg.initData, action }, extra || {}))
+  });
+  try { return await r.json(); } catch (e) { return { ok: false }; }
+}
+
+let MEM = [];        // muzey xotiraları
+let CUR_ROOM = null; // ochilgan xona
+const ROOMS = [
+  { id: 'love', name: '🌹 Sevgi xonalari', desc: 'Juftingiz bilan birga o\'tgan sevgi xotiralar.' },
+  { id: 'meet', name: '⭐ Birinchi tanish', desc: 'Birinchi kutilgan kun va tanishgan chaqiruv.' },
+  { id: 'joy', name: '💌 Xurmatli xatlar', desc: 'Yuborgan va qabul qilingan xat xotiralar.' },
+  { id: 'other', name: '🏛 Bosh xonalar', desc: 'Qolgan barcha xotiralar bir joyda.' }
+];
+
+function renderHall() {
+  const box = $('gallery'); box.innerHTML = '';
+  const empty = $('emptyHint');
+  const byRoom = {};
+  MEM.forEach(m => { (byRoom[m.room] || []).push(m); });
+  let any = false;
+  ROOMS.forEach(r => {
+    const items = byRoom[r.id] || [];
+    if (!items.length) return;
+    any = true;
+    const el = document.createElement('div');
+    el.className = 'room';
+    el.onclick = () => openRoom(r.id, items);
+    el.innerHTML = `
+      <div class="door"><div class="knob"></div></div>
+      <div class="label">${r.name}</div>
+      <div class="count">${items.length} xotira</div>`;
+    box.appendChild(el);
+  });
+  if (!any) {
+    empty.textContent = "Hozircha muzey bo'sh. Birinchi xotirani qo'shing ✨";
+  } else {
+    empty.textContent = '';
+  }
+  $('hCount').textContent = MEM.length;
+}
+
+function openRoom(roomId, items) {
+  CUR_ROOM = roomId;
+  const r = ROOMS.find(x => x.id === roomId) || { name: 'Xona', desc: '' };
+  $('roomTitle').textContent = r.name;
+  $('roomDesc').textContent = r.desc;
+  const box = $('roomGallery'); box.innerHTML = '';
+  items.forEach((m, i) => {
+    const el = document.createElement('div');
+    el.className = 'room';
+    el.onclick = () => openPhoto(i);
+    el.innerHTML = `
+      <div class="door" style="background:linear-gradient(160deg,rgba(255,120,170,.35),rgba(160,107,255,.25))">
+        <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:34px">🖼</div>
+      </div>
+      <div class="label" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.text || 'Xat xotirasi'}</div>
+      <div class="count">${fmtDate(m.ts)}</div>`;
+    box.appendChild(el);
+  });
+  show('sRoom');
+}
+
+function openPhoto(idx) {
+  if (!CUR_ROOM) return;
+  const items = MEM.filter(m => m.room === CUR_ROOM);
+  const m = items[idx];
+  if (!m || !m.photoUrl) return;
+  const img = $('photoImg'); img.src = m.photoUrl;
+  $('photoModal').classList.add('on');
+}
+$('closePhotoBtn').onclick = () => { $('photoModal').classList.remove('on'); };
+
+/* yuklash */
+$('addBtn').onclick = async () => {
+  const file = await pickFile();
+  if (!file) return;
+  try {
+    toast('Rasm yuklanmoqda…');
+    const b64 = await compressImage(file);
+    const r = await api('upload_photo', { b64 });
+    if (!r.ok) throw new Error(r.err || 'yuklanmadi');
+    const text = prompt('Xotira haqida qisqa izoh (ixtiyoriy):') || '';
+    const room = prompt('Qaysi xonaga joylamoqchisiz? (love/meet/joy/other)') || 'other';
+    const r2 = await api('museum_add', { photo: r.file_id, text, room });
+    if (!r2.ok) throw new Error(r2.err || 'saqlanmadi');
+    MEM.unshift({ ...r2.item, photoUrl: r2.item.photoUrl });
+    renderHall();
+    toast('Xotira muzeyga qo‘shildi ✅');
+  } catch (e) { toast(e.message || 'Xato yuz berdi', true); }
+};
+
+function pickFile() {
+  return new Promise((resolve) => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = (e) => resolve(e.target.files && e.target.files[0] || null);
+    inp.click();
+  });
+}
+
+/* rasmni kichikroq qilib yuborish (Vercel 4.5 MB chegarasiga sig'ishi uchun) */
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 900 / Math.max(img.width || 900, img.height || 900));
+      const c = document.createElement('canvas');
+      c.width = Math.round((img.width || 900) * k);
+      c.height = Math.round((img.height || 900) * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('rasm')); };
+    img.src = url;
+  });
+}
+
+/* pingvincha personajni chizish (Canvas 2D, 3-shaxs) */
+const cv = $('museum'), cx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+let px = 0, py = 0, dir = 1, walk = 0;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  px = W * 0.14; py = H * 0.78;
+}
+window.addEventListener('resize', resize);
+resize();
+window.addEventListener('pointermove', (e) => {
+  px = Math.max(20, Math.min(W - 20, e.clientX));
+  dir = e.movementX > 0 ? 1 : e.movementX < 0 ? -1 : dir;
+}, { passive: true });
+
+function drawPenguin() {
+  cx.save();
+  cx.translate(px, py);
+  const s = 0.09; cx.scale(s, s);
+  const bob = Math.sin(walk) * 6;
+  // qorong'u qira
+  cx.fillStyle = '#1a1a2e';
+  cx.beginPath(); cx.ellipse(0, -10 + bob, 34, 26, 0, 0, Math.PI * 2); cx.fill(); // tena
+  cx.fillStyle = '#111';
+  cx.beginPath(); cx.arc(-14, -30 + bob, 16, 0, Math.PI * 2); cx.fill(); // bosh chap
+  cx.beginPath(); cx.arc(14, -30 + bob, 16, 0, Math.PI * 2); cx.fill(); // bosh o'ng
+  cx.fillStyle = '#fff';
+  cx.beginPath(); cx.ellipse(0, -36 + bob, 22, 18, 0, 0, Math.PI); cx.fill(); // qogo'zir (oq)
+  // ko'zlar
+  cx.fillStyle = '#000';
+  cx.beginPath(); cx.arc(-6, -34 + bob, 2.5, 0, Math.PI * 2); cx.fill();
+  cx.beginPath(); cx.arc(6, -34 + bob, 2.5, 0, Math.PI * 2); cx.fill();
+  // qulupcho'q
+  cx.fillStyle = '#ff6b6b';
+  cx.beginPath(); cx.arc(0, -32 + bob, 3.5, 0, Math.PI * 2); cx.fill();
+  // oyoqlar
+  cx.strokeStyle = '#ffa500'; cx.lineWidth = 7; cx.lineCap = 'round';
+  cx.beginPath(); cx.moveTo(-10, 16 + bob); cx.lineTo(-14, 30 + bob + Math.sin(walk) * 4); cx.stroke();
+  cx.beginPath(); cx.moveTo(10, 16 + bob); cx.lineTo(14, 30 + bob - Math.sin(walk) * 4); cx.stroke();
+  cx.restore();
+}
+function loop() {
+  walk += 0.15 * dir;
+  cx.clearRect(0, 0, W, H);
+  drawPenguin();
+  requestAnimationFrame(loop);
+}
+loop();
+
+$('backHallBtn').onclick = () => { CUR_ROOM = null; show('sHall'); };
+$('closeHallBtn').onclick = () => { if (tg) tg.close(); else history.back(); };
+
+(async function init() {
+  const r = await api('museum_list');
+  if (r.ok) MEM = r.items;
+  renderHall();
+})();
+</script>
+</body>
+</html>

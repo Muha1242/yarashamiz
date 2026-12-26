@@ -1810,7 +1810,7 @@ _ml = api_app._letter(9951, {"l": _memlid})
 check("api: xat javobida xotira, rasmlar va imzolangan havolalar bor",
       _ml.get("ok") and _ml.get("hasMemory") is True
       and len(_ml.get("photoUrls", [])) == 2
-      and all("/api/photo?l=" in u and "&sig=" in u for u in _ml["photoUrls"]), _ml)
+      and all("?let=1&id=" in u and "&sig=" in u for u in _ml["photoUrls"]), _ml)
 check("api: rasm havolasi tajovuzkor tomonidan yasalmaydi (faqat egasi)",
       api_app._letter(9953, {"l": _memlid})["err"] == "not_yours")
 
@@ -1849,8 +1849,10 @@ check("api: «Yarashaman» bir marta xabar yuboradi",
 check("api: «Yarashaman» faqat qabul qiluvchidan",
       api_app._reconcile(9951, {"l": _memlid})["err"] == "not_yours")
 
-check("api/photo: imzolangan havola tekshiruvi",
-      api_app.photo_url(_memlid, 0).startswith("/api/photo?l=" + str(_memlid))
+check("api/photo: imzolangan havola tekshiruvi (uid bilan)",
+      api_app.photo_url(_memlid, 9952, 0, kind="let").startswith("/api/photo?let=1&id=" + str(_memlid))
+      and "&u=9952&i=0&e=" in api_app.photo_url(_memlid, 9952, 0, kind="let")
+      and "&sig=" in api_app.photo_url(_memlid, 9952, 0, kind="let")
       and "sig_ok" in _photo_src and "urllib.request.urlopen" in _photo_src)
 check("letter.html: «Sevging uchun kurashishni istaysanmi?» va qaror ekrani",
       "Sevging uchun kurashishni istaysanmi?" in _letter_now2
@@ -1872,6 +1874,60 @@ check("game.html: public nusxasi sinxron",
 check("bot: keyinroq/to'xtatish xabarlarida motivatsiya bor",
       "faqat siz harakat qilsangiz" in open(os.path.join(ROOT, "bot.py"),
                                             encoding="utf-8").read())
+
+# --------- 46. MUZEY (XOTIRA ARXIVI) -------------------------------
+_museum_now = open(os.path.join(ROOT, "mini_app/museum.html"), encoding="utf-8").read()
+_mus_pub = os.path.join(ROOT, "public/mini_app/museum.html")
+_mus_uid = 9961
+_mus1 = st.museum_add(_mus_uid, "Birinchi uchrashgan kun", "AgRtYvXz1234567890", "meet")
+_mus2 = st.museum_add(_mus_uid, "Sevgi xat", "AbCdEfGh1234567890", "love")
+_mus_list = st.museum_list(_mus_uid)
+_mus_texts = [m["text"] for m in _mus_list]
+check("muzey: xotiralar saqlanadi",
+      len(_mus_list) == 2 and "Birinchi uchrashgan kun" in _mus_texts
+      and "Sevgi xat" in _mus_texts, _mus_list)
+_mus_one = st.museum_get(_mus_uid, _mus1["id"])
+check("muzey: bitta xotirani olish (faqat egasi)",
+      _mus_one is not None and _mus_one["room"] == "meet"
+      and _mus_one["photo"].startswith("AgRtYvXz"), _mus_one)
+check("muzey: boshqa foydalanuvchi ko'ra olmaydi",
+      st.museum_get(9962, _mus1["id"]) is None)
+_mus_rem = st.museum_remove(_mus_uid, _mus1["id"])
+check("muzey: o'chirish",
+      _mus_rem is True and st.museum_get(_mus_uid, _mus1["id"]) is None)
+
+_mra = api_app._museum_add(_mus_uid, {"text": "Yangi xotira", "photo": "NewFileId_1234567", "room": "joy"})
+_check_mra = api_app._museum_add(_mus_uid, {"text": "Noto'g'ri", "photo": "bad!", "room": "x"})
+check("api: museum_add qo'shva va noto'g'ri rasmni rad etilishi",
+      _mra.get("ok") and _mra["item"]["text"] == "Yangi xotira"
+      and _check_mra.get("err") == "bad_photo", _mra)
+
+_ml = api_app._museum_list(_mus_uid, {})
+check("api: museum_list faqat foydalanuvchiga xos",
+      _ml.get("ok") and len(_ml["items"]) >= 2
+      and all("photoUrl" in it for it in _ml["items"])
+      and all("/api/photo?mus=1&id=" in it["photoUrl"] for it in _ml["items"]), _ml)
+
+_mp = api_app._museum_photo(_mus_uid, {"id": _mra["item"]["id"]})
+check("api: museum_photo imzolangan havola",
+      _mp.get("ok") and "/api/photo?mus=1&id=" in _mp["photoUrl"]
+      and "&sig=" in _mp["photoUrl"])
+check("api: museum_photo boshqa foydalanuvchiga yoq",
+      api_app._museum_photo(9962, {"id": _mra["item"]["id"]})["err"] == "not_found")
+
+_mr2 = api_app._museum_remove(_mus_uid, {"id": _mra["item"]["id"]})
+check("api: museum_remove",
+      _mr2.get("ok") and _mr2["removed"] is True
+      and st.museum_get(_mus_uid, _mra["item"]["id"]) is None)
+
+check("museum.html: muzey interfeysi",
+      "Xotira muzeyi" in _museum_now
+      and "🏛" in _museum_now
+      and "Muzeykir" in _app_js2
+      and "museum.html" in _app_js2)
+check("museum.html: public nusxasi sinxron",
+      os.path.isfile(_mus_pub)
+      and open(_mus_pub, encoding="utf-8").read() == _museum_now)
 
 print()
 if FAILS:

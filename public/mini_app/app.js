@@ -1531,6 +1531,20 @@ async function viewMe(v) {
   }
   v.appendChild(pr);
 
+  /* --- 🏛 Muzey (xotira arxivi, faqat siz) --- */
+  const mu = h('div', 'card');
+  mu.appendChild(h('h2', '', '🏛 Xotira muzeyi'));
+  mu.appendChild(h('p', '', 'Birga o\'tgan xotiralar, rasmlar va xatlar shu yerda saqlanadi. Faqat siz ko\'ra olasiz, hech kimga yuborilmaydi.'));
+  const openMu = h('button', 'btn btn-main', '🏛 Muzeykir');
+  openMu.style.marginTop = '8px';
+  openMu.onclick = async () => {
+    haptic();
+    const base = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
+    location.href = base + 'museum.html';
+  };
+  mu.appendChild(openMu);
+  v.appendChild(mu);
+
   /* --- taklif / eslatmalar --- */
   const rf = h('div', 'card');
   rf.appendChild(h('h2', '', '🎁 Do‘stlarni taklif qilish'));
