@@ -1947,6 +1947,11 @@ check("kanal: check_sub callback bor", 'F.data == "check_sub"' in _bot_src_full)
 check("kanal: send_channel funksiya bor", "async def send_channel" in _bot_src_full)
 check("check.py: send_channel_telegram bor", "def send_channel_telegram" in _check_src_full)
 check("check.py: CHANNEL_ID diagnosticida", '"CHANNEL_ID"' in _check_src_full)
+check("kanal: CHANNEL_POSTS ro'yxati bor", "CHANNEL_POSTS" in _bot_src_full)
+check("kanal: post_scheduled_channel_message funksiya bor", "async def post_scheduled_channel_message" in _bot_src_full)
+check("kanal: should_post_today funksiya bor", "async def should_post_today" in _bot_src_full)
+check("kanal: /post_kanal buyrug'i bor", '@dp.message(Command("post_kanal"))' in _bot_src_full)
+check("kanal: post_kanal_cmd admin tekshiruvi", "admin_here" in _bot_src_full)
 
 print()
 if FAILS:

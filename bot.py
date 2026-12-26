@@ -63,6 +63,55 @@ async def send_channel(text: str):
         await bot.send_message(CHANNEL_ID, text)
     except Exception:  # noqa: BLE001
         pass
+
+
+# ---------------- KANALGA REJALASHTIRGAN POSTLAR (3-4 ta / xafta) ----------------
+CHANNEL_POSTS = [
+    "💌 <b>Sevgi xotirosi</b>\n\nBugungi kun sevgan odamingizga xat yozing. Kichik so‘z ham juftlikni kuchaytiradi ❤️\n\nYarashamiz Mini App’da «✍️ Xat yozish» bo‘limini oching.",
+    "🎮 <b>Yurak yo‘li o‘yini</b>\n\nJuftingiz bilan birga o‘ynaymizmi? Xat ochganda «Sevging uchun kurashishni istaysanmi?» tugmasini bosing va yurak yo‘lida birga yuramiz 🕊️",
+    "🌹 <b>Birinchi tanishingizni eslab chiqing</b>\n\nQachon bilan tanishdingiz? Qayerda? Nima edingiz? Shu xotirani «🏛 Xotira muzeyi» ga qo‘shing va doim saqlang.",
+    "⭐ <b>Bugungi missiya</b>\n\nJuftingizga sevgi ishborang, xush kelibsiz desangiz yoki quchoq qo‘ying. Kichik harakatlar kattaga aylanadi 🤍\n\nYarashamiz bot bilan birga bo‘ling.",
+]
+
+CHANNEL_POST_DAYS = {0, 2, 4, 6}  # Dushanba, Chorshanba, Juma, Shanba
+
+
+def channel_post_key() -> str:
+    """Oxirgi post sanasini saqlash kaliti."""
+    return "chan:last_post_date"
+
+
+async def should_post_today() -> bool:
+    """Bugun kanalga post yashash kerakmi? (3-4 ta / xafta, takrorlanmaslik uchun)."""
+    if not CHANNEL_ID:
+        return False
+    today = dt.date.today().isoformat()
+    try:
+        last = st.r.get(channel_post_key())
+        if last == today:
+            return False
+        weekday = dt.date.today().weekday()
+        if weekday not in CHANNEL_POST_DAYS:
+            return False
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+async def post_scheduled_channel_message():
+    """Agar bugun post kerak bo'lsa, keyingi xabarni kanalga yuboradi."""
+    if not await should_post_today():
+        return
+    try:
+        idx = int(st.r.get("chan:post_index") or "0")
+        text = CHANNEL_POSTS[idx % len(CHANNEL_POSTS)]
+        await send_channel(text)
+        st.r.set(channel_post_key(), dt.date.today().isoformat())
+        st.r.incr("chan:post_index")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 _ME = {"username": ""}          # bot username kesh
 DAILY_LIMIT = int(os.environ.get("LETTER_DAILY_LIMIT", "3"))
 # Telegram Stars narxlari (muhit orqali sozlanadi)
@@ -781,7 +830,6 @@ class W(StatesGroup):
 
 
 # ============================= HANDLERLAR ===============================
-@dp.message(CommandStart())
 async def check_subscribed(u: int) -> bool:
     """Foydalanuvchi majburiy kanalga a'zo bo'lganmi?"""
     if not CHANNEL_ID:
@@ -793,6 +841,7 @@ async def check_subscribed(u: int) -> bool:
         return False
 
 
+@dp.message(CommandStart())
 async def start(m: Message, command: CommandObject, state: FSMContext):
     await state.clear()
     st.set_name(m.from_user.id, getattr(m.from_user, "first_name", "") or "")
@@ -805,6 +854,7 @@ async def start(m: Message, command: CommandObject, state: FSMContext):
             "👋 Salom! Ilovadan foydalanish uchun oldin kanalimizga obuna bo'ling.\n"
             "Obuna bo'lgandan so'ng «✅ Tekshirish» tugmasini bosing.",
             reply_markup=kb)
+    await post_scheduled_channel_message()
     arg = command.args or ""
 
     if arg.startswith("l_"):
@@ -1143,6 +1193,20 @@ async def promo_cmd(m: Message):
         "busy": "Bir oz kuting, qayta urinib ko'ring.",
         "bad": "Promo-kodni yozing: <code>/promo KOD</code>",
     }.get(why, "Bunday promo-kod topilmadi."))
+
+
+@dp.message(Command("post_kanal"))
+async def post_kanal_cmd(m: Message):
+    """Admin uchun: kanalga ochiq post yuborish (/post_kanal matn)."""
+    admin_here = bool(ADMIN_ID) and str(m.from_user.id) == ADMIN_ID
+    if not admin_here:
+        return await m.answer("Bu buyruq faqat admin uchun.")
+    args = (m.text or "").partition(" ")[2].strip()
+    if not args:
+        return await m.answer(
+            "Matn yozing: <code>/post_kanal Assalomu alaykum, obunachilar!</code>")
+    await send_channel(args)
+    await m.answer("✅ Kanalga yuborildi.")
 
 
 @dp.message(Command("invite"))
